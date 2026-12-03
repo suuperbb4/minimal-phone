@@ -5,7 +5,7 @@
  * 미니멀 모드 켜기/끄기는 iOS 단축어(집중 모드 + 자동화)를 실행해서 이뤄져요.
  */
 (() => {
-  const VERSION = '1.9.1';
+  const VERSION = '1.10.0';
   const KEY = 'minimal.v1';
   const DAY = 86400000;
   const MIN = 60000;
@@ -152,6 +152,7 @@
       linkTest2: {}, // 연결 테스트 결과 {항목 id: 'ok' | 'no'}
       lastOff: null,
       ypLog: {}, // 열품타 공부 시간(분): { 'YYYY-MM-DD': 분 }
+      studyDays: {}, // 62일 지난 타이머 기록을 날짜별 합계(분)로 보관: { 'YYYY-MM-DD': 분 }
       pinFail: { n: 0, until: 0 }, // 비밀번호를 여러 번 틀리면 잠깐 잠가요
     };
   }
@@ -201,12 +202,30 @@
       if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !(v > 0)) delete st.ypLog[k];
       else st.ypLog[k] = Math.min(v, 24 * 60);
     }
-    // 오래된 기록(62일 이전)은 정리
+    // 오래된 기록(62일 이전)은 정리. 공부 타이머 기록은 지우기 전에 날짜별 합계로 옮겨서 달력에 계속 보여요.
     const cutoff = Date.now() - 62 * DAY;
+    if (!isObj(st.studyDays)) st.studyDays = {};
+    for (const k of Object.keys(st.studyDays)) {
+      const v = +st.studyDays[k];
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !(v > 0)) delete st.studyDays[k];
+      else st.studyDays[k] = Math.min(v, 24 * 60);
+    }
+    // 날짜별 합계는 한 번만 정해요(다시 열어도 두 번 더해지지 않게). 달력은 합계가 있으면 그걸, 없으면 기록을 더해 써요.
+    for (const x of st.studyLog) {
+      if (x.e > cutoff) continue;
+      for (let a = startOfDay(x.s); a < x.e; a = startOfDay(a + DAY + DAY / 2)) {
+        const k = dayKey(a);
+        if (k in st.studyDays) continue;
+        const b = startOfDay(a + DAY + DAY / 2);
+        st.studyDays[k] = Math.min(24 * 60, Math.round(sumIn(st.studyLog, a, b) / MIN));
+      }
+    }
     st.modeLog = st.modeLog.filter(x => x.e > cutoff);
     st.studyLog = st.studyLog.filter(x => x.e > cutoff);
     for (const k of Object.keys(st.counters)) if (new Date(k + 'T00:00:00').getTime() < cutoff) delete st.counters[k];
-    for (const k of Object.keys(st.ypLog)) if (new Date(k + 'T00:00:00').getTime() < cutoff) delete st.ypLog[k];
+    const keepDays = Date.now() - 731 * DAY; // 달력용 날짜별 기록은 2년 보관
+    for (const k of Object.keys(st.ypLog)) if (new Date(k + 'T00:00:00').getTime() < keepDays) delete st.ypLog[k];
+    for (const k of Object.keys(st.studyDays)) if (new Date(k + 'T00:00:00').getTime() < keepDays) delete st.studyDays[k];
     return st;
   }
 
@@ -523,24 +542,55 @@
     return `<button class="btn primary" data-action="timerStart">${paused ? '계속' : '집중 시작'}</button>
       ${paused || t.count ? '<button class="btn ghost" data-action="timerReset">처음부터</button>' : ''}`;
   }
-  function weekData() {
-    const out = [], now = Date.now(), act = activeStudy(now), today0 = startOfDay(now);
-    for (let i = 6; i >= 0; i--) {
-      const a = startOfDay(today0 - i * DAY + DAY / 2); // 반나절 더해서 날짜 경계 오차 방지
-      const b = Math.min(startOfDay(a + DAY + DAY / 2), now);
-      out.push({ a, ms: sumIn(state.studyLog, a, b, act), yp: ypMs(dayKey(a)) });
-    }
+  /* ---------- 공부 달력 ---------- */
+  let calMonth = null; // 보고 있는 달의 1일 0시 (null이면 이번 달)
+  function dayStudy(a, now = Date.now()) {
+    const k = dayKey(a), b = startOfDay(a + DAY + DAY / 2);
+    const t = (k in state.studyDays) ? state.studyDays[k] * MIN : sumIn(state.studyLog, a, Math.min(b, now), activeStudy(now));
+    return { t, yp: ypMs(k) };
+  }
+  const monthStart = (t = Date.now()) => { const d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), 1).getTime(); };
+  function monthDays(m0) {
+    const d = new Date(m0), y = d.getFullYear(), mo = d.getMonth(), n = new Date(y, mo + 1, 0).getDate();
+    const out = [];
+    for (let i = 1; i <= n; i++) out.push(new Date(y, mo, i).getTime());
     return out;
+  }
+  function calLevel(ms) { const m = ms / MIN; return !m ? 0 : m < 60 ? 1 : m < 180 ? 2 : m < 300 ? 3 : 4; }
+  function calShort(ms) { const m = Math.floor(ms / MIN); return !m ? '' : m < 60 ? `${m}분` : `${Math.floor(m / 60)}:${pad(m % 60)}`; }
+  function viewCalendar() {
+    const now = Date.now(), cur = monthStart(now), m0 = calMonth ?? cur;
+    const d = new Date(m0), today = startOfDay(now);
+    const days = monthDays(m0).map(a => ({ a, ...dayStudy(a, now) }));
+    let total = 0, studied = 0;
+    for (const x of days) { const v = x.t + x.yp; total += v; if (v >= MIN) studied++; }
+    const lead = new Date(m0).getDay();
+    const oldest = monthStart(now - 730 * DAY);
+    return `
+      <div class="cal">
+        <div class="cal-head">
+          <button class="cal-nav" data-action="calMove" data-d="-1" aria-label="이전 달" ${m0 <= oldest ? 'disabled' : ''}>‹</button>
+          <b>${d.getFullYear()}년 ${d.getMonth() + 1}월</b>
+          <button class="cal-nav" data-action="calMove" data-d="1" aria-label="다음 달" ${m0 >= cur ? 'disabled' : ''}>›</button>
+        </div>
+        <div class="cal-grid">
+          ${'일월화수목금토'.split('').map(w => `<span class="cal-w">${w}</span>`).join('')}
+          ${'<span></span>'.repeat(lead)}
+          ${days.map(x => {
+            const v = x.t + x.yp, fut = x.a > today;
+            return `<button class="cal-d lv${calLevel(v)}${x.a === today ? ' today' : ''}" data-action="calDay" data-a="${x.a}" ${fut ? 'disabled' : ''} aria-label="${new Date(x.a).getDate()}일 ${v ? fmtDur(v) : '기록 없음'}"><span class="n">${new Date(x.a).getDate()}</span><span class="v">${fut ? '' : calShort(v)}</span></button>`;
+          }).join('')}
+        </div>
+        <p class="cal-sum">${d.getMonth() + 1}월 합계 <b>${total ? fmtDur(total) : '0분'}</b> · 공부한 날 <b>${studied}</b>일${studied ? ` · 하루 평균 <b>${fmtDur(total / studied)}</b>` : ''}</p>
+        <p class="cal-legend"><span><i class="sw l1"></i>1시간 미만</span><span><i class="sw l2"></i>1~3시간</span><span><i class="sw l3"></i>3~5시간</span><span><i class="sw l4"></i>5시간 이상</span></p>
+      </div>`;
   }
 
   function viewTimer() {
     const t = state.timer, s = state.settings;
-    const week = weekData();
-    const max = Math.max(...week.map(d => d.ms + d.yp), 1);
-    const weekSum = week.reduce((acc, d) => acc + d.ms + d.yp, 0);
-    const hasYp = week.some(d => d.yp > 0);
     const ypToday = ypMs();
-    const dayNames = '일월화수목금토';
+    const now = Date.now();
+    const monthSum = monthDays(monthStart(now)).reduce((acc, a) => { const x = dayStudy(a, now); return acc + x.t + x.yp; }, 0);
     return `
     <section class="view timer">
       <div class="topbar">
@@ -561,28 +611,15 @@
       </div>
       <div class="stat-row">
         <div><span>오늘 공부</span><b data-bind="studyToday">${fmtHMS(studyAll())}</b></div>
-        <div><span>최근 7일</span><b>${fmtHM(weekSum)}</b></div>
+        <div><span>이번 달</span><b>${fmtHM(monthSum)}</b></div>
       </div>
       <div class="yp-row">
         <span>열품타 기록 · 오늘 <b>${ypToday ? fmtDur(ypToday) : '없음'}</b></span>
         <button class="btn sm" data-action="ypEdit">${ypToday ? '고치기' : '입력'}</button>
       </div>
-      <div class="week">
-        ${week.map((d, i) => `
-        <div class="wk">
-          <span class="wk-d">${i === 6 ? '오늘' : dayNames[new Date(d.a).getDay()]}</span>
-          <span class="wk-bar"><i style="width:${Math.round((d.ms / max) * 100)}%"></i><i class="yp" style="width:${Math.round((d.yp / max) * 100)}%"></i></span>
-          <span class="wk-v">${fmtHM(d.ms + d.yp)}</span>
-        </div>`).join('')}
-      </div>
-      ${hasYp ? '<p class="note legend"><i class="sw"></i> 이 앱 타이머 <i class="sw yp"></i> 열품타</p>' : ''}
+      ${viewCalendar()}
       <label class="switch-row"><span>공부하는 동안 화면 켜 두기</span><input type="checkbox" data-change="wake" ${wantWake ? 'checked' : ''}></label>
       <p class="note">다른 앱으로 가도 시간은 계속 기록돼요. 뽀모도로 알림음은 이 화면이 켜져 있을 때만 울려요.</p>
-      ${isIphone() ? `
-      <div class="yp-row lock-row">
-        <span>공부하는 동안 <b>이 화면에 폰 묶어 두기</b></span>
-        <button class="btn sm" data-action="guidedAccess">방법 보기</button>
-      </div>` : ''}
     </section>`;
   }
 
@@ -1468,6 +1505,17 @@
     },
     ypEdit() { ypModal(dayKey()); },
     guidedAccess() { guidedAccessModal(); },
+    calMove(el) {
+      const cur = monthStart(), m0 = calMonth ?? cur, d = new Date(m0);
+      const next = new Date(d.getFullYear(), d.getMonth() + (+el.dataset.d), 1).getTime();
+      calMonth = next >= cur ? null : next;
+      render();
+    },
+    calDay(el) {
+      const a = +el.dataset.a, x = dayStudy(a), d = new Date(a);
+      const v = x.t + x.yp;
+      toast(`${d.getMonth() + 1}월 ${d.getDate()}일 · ${v ? fmtDur(v) : '기록 없음'}${x.yp && x.t ? ` (타이머 ${fmtDur(x.t)} · 열품타 ${fmtDur(x.yp)})` : x.yp ? ' (열품타)' : ''}`);
+    },
     ypDay(el) { ypModal(el.dataset.k); },
     ypSave() {
       const h = Math.floor(+q('#yp-h').value || 0), m = Math.floor(+q('#yp-m').value || 0);
