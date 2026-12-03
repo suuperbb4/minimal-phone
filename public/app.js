@@ -5,7 +5,7 @@
  * 미니멀 모드 켜기/끄기는 iOS 단축어(집중 모드 + 자동화)를 실행해서 이뤄져요.
  */
 (() => {
-  const VERSION = '1.5.1';
+  const VERSION = '1.5.2';
   const KEY = 'minimal.v1';
   const DAY = 86400000;
   const MIN = 60000;
@@ -778,13 +778,13 @@
     const here = esc(location.href.split('#')[0].split('?')[0]);
     // 복사 버튼이 붙은 글자
     const cp = t => `<code>${t}</code><button type="button" class="copy" data-action="copyText" data-text="${t}" aria-label="${t} 복사">복사</button>`;
-    // iOS 18.7에서 확인: 웹앱에서 '새 자동화' 화면을 바로 열 수 있어요.
-    const autoBtn = '<p class="tip"><button type="button" class="btn primary sm" data-action="openNewAutomation">새 자동화 만들기 열기</button></p>';
+    // iOS 18.7: shortcuts://create-automation은 자동화가 아니라 '새 단축어' 화면을 열어요. 자동화 탭으로 바로 가는 주소는 아직 못 찾았어요.
+    const autoBtn = '<p class="tip"><button type="button" class="btn primary sm" data-action="openShortcutsApp">단축어 앱 열기</button></p>';
     // 설정 화면은 웹앱에서 바로 못 열어서(iOS 18) 단축어 '미니멀'을 거쳐 열어요. 단축어 추가 단계 다음부터 쓸 수 있어요.
     // iOS 18.7 확인: '설정'(첫 화면), '설정:색상필터'(디스플레이 및 텍스트 크기), '설정:집중모드2'(prefs:root=DO_NOT_DISTURB → 집중 모드 화면)는 돼요.
     // '설정:집중모드'(prefs:root=FOCUS)는 첫 화면까지만 가요.
     const setBtn = (cmd, label) => `<p class="tip"><button type="button" class="btn sm" data-action="runMain" data-cmd="${cmd}">${label}</button></p>`;
-    const runMain = `<b>단축어 실행</b> 동작 하나만 넣고, 실행할 단축어로 ${cp(main)} 고르기`;
+    const runMain = `아래 검색창에 ${cp('단축어 실행')} → <b>단축어 실행</b> 누르기 → 파란 글씨 <b>단축어</b>를 눌러 <b>${main}</b> 고르기 → <b>완료</b>`;
     const auto = '→ <b>즉시 실행</b> 선택, <b>실행하면 알리기</b> 끄기 → 다음 → <b>새로운 빈 자동화</b>';
     return [
       {
@@ -823,7 +823,7 @@
         id: 'aBlock', title: '자동화 ① SNS 열면 홈으로 튕기기', time: '2분', body: `
         ${autoBtn}
         <ol>
-          <li>버튼을 누르면 새 자동화 화면이 열려요 → <b>앱</b></li>
+          <li>단축어 앱 맨 아래 <b>자동화</b> 탭 → 오른쪽 위 <b>+</b> → <b>앱</b></li>
           <li><b>선택</b>을 눌러 막을 앱을 전부 체크<br>
             <span class="note">인스타그램, 틱톡, 유튜브, X, 스레드, 크롬, 네이버, 웹툰 앱 등</span></li>
           <li><b>열릴 때</b>만 체크 ${auto}</li>
@@ -835,7 +835,7 @@
         id: 'aOff', title: '자동화 ② 몰래 끄면 다시 켜기 (선택)', time: '1분', body: `
         ${autoBtn}
         <ol>
-          <li>버튼을 누르면 새 자동화 화면이 열려요 → <b>집중 모드</b> → <b>독서</b> → <b>끌 때</b>만 체크 ${auto}</li>
+          <li>단축어 앱 맨 아래 <b>자동화</b> 탭 → 오른쪽 위 <b>+</b> → <b>집중 모드</b> → <b>독서</b> → <b>끌 때</b>만 체크 ${auto}</li>
           <li>${runMain}</li>
         </ol>
         <p class="note">제어 센터에서 몰래 꺼도 다시 켜져요. 끄는 길은 이 웹앱의 ${secs} 관문뿐이에요.</p>
@@ -879,6 +879,8 @@
     { id: 'ax', group: '3. 단축어로 설정 열기', label: '손쉬운 사용', expect: '손쉬운 사용 화면', run: '설정:손쉬운사용' },
     { id: 'fo1', group: '3. 단축어로 설정 열기', label: '집중 모드', expect: '집중 모드 화면', run: '설정:집중모드' },
     { id: 'fo2', group: '3. 단축어로 설정 열기', label: '집중 모드 (예전 이름)', expect: '집중 모드 화면', run: '설정:집중모드2' },
+    { id: 'au1', group: '4. 단축어 앱 바로 가기', label: '자동화 탭 (후보 1)', expect: '단축어 앱의 자동화 탭', url: () => 'shortcuts://automations' },
+    { id: 'au2', group: '4. 단축어 앱 바로 가기', label: '자동화 탭 (후보 2)', expect: '단축어 앱의 자동화 탭', url: () => 'shortcuts://automation' },
     { id: 'sc1', group: '4. 단축어 앱 바로 가기', label: '미니멀 단축어 보기', expect: '미니멀 단축어 편집 화면', url: () => 'shortcuts://open-shortcut?name=' + encodeURIComponent(mainShortcut()) },
   ];
   function iosVersion() { const m = navigator.userAgent.match(/OS (\d+)[_.](\d+)/); return m ? `${m[1]}.${m[2]}` : '알 수 없음'; }
@@ -1337,7 +1339,6 @@
     openShortcutsApp() { window.location.href = 'shortcuts://'; },
     openTest() { go('test'); },
     runMain(el) { window.location.href = shortcutUrl(mainShortcut(), el.dataset.cmd || ''); },
-    openNewAutomation() { window.location.href = 'shortcuts://create-automation'; },
     testOpen(el) {
       const t = TEST_ITEMS.find(x => x.id === el.dataset.id);
       if (!t) return;
