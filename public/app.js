@@ -5,7 +5,7 @@
  * 미니멀 모드 켜기/끄기는 iOS 단축어(집중 모드 + 자동화)를 실행해서 이뤄져요.
  */
 (() => {
-  const VERSION = '1.5.6';
+  const VERSION = '1.5.7';
   const KEY = 'minimal.v1';
   const DAY = 86400000;
   const MIN = 60000;
@@ -40,10 +40,12 @@
   ];
   const DEFAULT_APP_NAMES = ['전화', '문자', '카카오톡', '열품타', '공부 타이머', '음악'];
 
+  // 단축어 '미니멀' 하나로 바로 여는 앱. tools/make_shortcuts.py의 APPS와 같아야 해요.
+  const MAIN_APPS = ['전화', '카메라', '알람', '계산기', '지도', '음악', '열품타'];
   const KINDS = {
     shortcut: {
       label: '단축어로 열기', short: '단축어', placeholder: '단축어 이름 (비우면 앱 이름과 같게)',
-      help: '단축어 앱에서 ‘앱 열기’ 동작 하나만 넣고, 이 이름과 똑같이 저장하세요. 어떤 앱이든 열 수 있는 가장 확실한 방법이에요.',
+      help: `${MAIN_APPS.join('·')}은(는) 바로 돼요. 다른 앱은 아직 직접 단축어를 만들어야 해요: 단축어 앱에서 ‘앱 열기’ 동작 하나만 넣고, 이 칸의 이름과 똑같이 저장하세요.`,
     },
     url: {
       label: '앱 주소 (URL 스킴)', short: '앱 주소', placeholder: '예: kakaotalk://',
@@ -243,8 +245,6 @@
   const todayCount = key => (state.counters[dayKey()] || {})[key] || 0;
 
   // 단축어 '미니멀' 하나가 켜기·끄기·앱 열기를 다 해요. 웹앱은 이름과 명령(글자)만 보내요.
-  // 이 목록은 tools/make_shortcuts.py의 APPS와 같아야 해요.
-  const MAIN_APPS = ['전화', '카메라', '알람', '계산기', '지도', '음악', '열품타'];
   // 단축어 추가 iCloud 링크 (Mac 단축어 앱 → 오른쪽 클릭 → 공유 → iCloud 링크 복사). 비어 있으면 '준비 중'.
   const SHORTCUT_ICLOUD = 'https://www.icloud.com/shortcuts/dcb5c80c9ca74d26b0d7cd99a581ff7f';
   // iCloud 링크로 추가한 단축어 이름은 Mac에서 만들어서 자모가 분리된 NFD예요(글자 7개).
@@ -643,6 +643,11 @@
     <section class="view settings">
       <div class="topbar"><button class="back" data-action="home">‹ 홈</button></div>
       <h1 class="title">설정</h1>
+      ${isIphone() ? `<section class="section">
+        <h2>처음 설정 다시 하기</h2>
+        <button class="btn primary sm" data-action="openGuide">설정 가이드 다시 보기 · ${guideProgress()} 완료</button>
+        <p class="note">단축어나 자동화를 실수로 지웠거나 폰을 바꿨을 때 여기서 다시 하면 돼요.</p>
+      </section>` : ''}
 
       <section class="section">
         <h2>홈 화면 앱 목록</h2>
@@ -660,7 +665,7 @@
         </div>
         <button class="btn sm" data-action="addApp">+ 앱 추가</button>
         <p class="note">${isIphone()
-          ? '‘단축어’로 여는 앱은 단축어 앱에 같은 이름의 단축어가 있어야 열려요. (가이드 10단계)'
+          ? `${MAIN_APPS.join('·')}은(는) 미니멀 단축어로 바로 열려요. 그 밖의 앱을 ‘단축어로 열기’로 넣으면, 단축어 앱에 같은 이름의 단축어를 직접 만들어야 해요.`
           : '‘단축어로 열기’는 아이폰에서만 돼요. 다른 폰에서는 앱 주소·전화·문자·웹사이트 방식으로 바꿔 주세요.'}</p>
       </section>
 
@@ -720,11 +725,7 @@
         <p class="note">단축어 앱의 이름과 띄어쓰기까지 똑같아야 해요. 보통은 그대로 두면 돼요.</p>
         <button class="btn ghost sm" data-action="openTest">연결 테스트</button>
       </section>
-
-      <section class="section">
-        <h2>설정 가이드</h2>
-        <button class="btn sm" data-action="openGuide">가이드 열기 · ${guideProgress()} 완료</button>
-      </section>` : ''}
+` : ''}
 
       <section class="section">
         <h2>쓰는 폰</h2>
