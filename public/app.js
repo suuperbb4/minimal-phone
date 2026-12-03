@@ -5,7 +5,7 @@
  * 미니멀 모드 켜기/끄기는 iOS 단축어(집중 모드 + 자동화)를 실행해서 이뤄져요.
  */
 (() => {
-  const VERSION = '1.4.4';
+  const VERSION = '1.5.0';
   const KEY = 'minimal.v1';
   const DAY = 86400000;
   const MIN = 60000;
@@ -776,11 +776,13 @@
     const main = esc(mainShortcut());
     const secs = secsLabel(s.gateSeconds);
     const here = esc(location.href.split('#')[0].split('?')[0]);
-    // 복사 버튼이 붙은 글자, 설정 검색 안내, 단축어 앱 열기 버튼
+    // 복사 버튼이 붙은 글자
     const cp = t => `<code>${t}</code><button type="button" class="copy" data-action="copyText" data-text="${t}" aria-label="${t} 복사">복사</button>`;
-    const find = w => `<p class="tip"><b>바로 가기</b> 설정 앱 첫 화면을 아래로 살짝 당기면 나오는 검색창에 ${cp(w)} 붙여넣기</p>`;
     // iOS 18.7에서 확인: 웹앱에서 '새 자동화' 화면을 바로 열 수 있어요.
     const autoBtn = '<p class="tip"><button type="button" class="btn primary sm" data-action="openNewAutomation">새 자동화 만들기 열기</button></p>';
+    // 설정 화면은 웹앱에서 바로 못 열어서(iOS 18) 단축어 '미니멀'을 거쳐 열어요. 단축어 추가 단계 다음부터 쓸 수 있어요.
+    // iOS 18.7 확인: '설정'(첫 화면)과 '설정:색상필터'(디스플레이 및 텍스트 크기)는 돼요. 집중 모드 화면은 첫 화면까지만 가요.
+    const setBtn = (cmd, label) => `<p class="tip"><button type="button" class="btn sm" data-action="runMain" data-cmd="${cmd}">${label}</button></p>`;
     const runMain = `<b>단축어 실행</b> 동작 하나만 넣고, 실행할 단축어로 ${cp(main)} 고르기`;
     const auto = '→ <b>즉시 실행</b> 선택, <b>실행하면 알리기</b> 끄기 → 다음 → <b>새로운 빈 자동화</b>';
     return [
@@ -800,15 +802,18 @@
         <ol>
           <li>버튼을 누르면 단축어 앱이 열려요</li>
           <li>아래 <b>단축어 추가</b>를 누르면 끝</li>
-        </ol>`
+        </ol>
+        <p class="note"><b>중요</b>: 처음 켜고 끌 때 ‘허용하겠습니까?’가 몇 번 나와요. 모두 <b>항상 허용</b>을 눌러 주세요. ‘한 번 허용’을 누르면 다음에 또 물어봐요.</p>
+        <p class="note">단축어 앱에 이름이 같은 ‘${main}’ 단축어가 이미 있으면 먼저 지워 주세요.</p>`
           : '<p class="note">추가 버튼을 준비하고 있어요. 조금만 기다려 주세요.</p>'}
         <p class="note">켜기·끄기·흑백·앱 열기를 이 단축어 하나가 다 해요.</p>`,
       },
       {
         id: 'focus', title: '집중 모드 ‘독서’ 준비', time: '2분', body: `
-        ${find('집중 모드')}
+        ${setBtn('설정', '설정 열기')}
         <ol>
-          <li><b>설정 → 집중 모드</b> → 목록에 <b>독서</b>가 없으면 오른쪽 위 <b>+</b> → <b>독서</b></li>
+          <li>설정 첫 화면을 아래로 살짝 당겨 나오는 검색창에 ${cp('집중 모드')} 붙여넣고 <b>집중 모드</b> 누르기</li>
+          <li>목록에 <b>독서</b>가 없으면 오른쪽 위 <b>+</b> → <b>독서</b></li>
           <li><b>알림 허용 → 사람</b>: 가족처럼 꼭 연락받아야 하는 사람 추가</li>
           <li><b>알림 허용 → 앱</b>: <b>메시지, 카카오톡</b>처럼 꼭 필요한 앱만 추가</li>
         </ol>
@@ -841,7 +846,7 @@
         <ol>
           <li>홈 화면 빈 곳을 길게 눌러 편집 모드로 들어가요</li>
           <li><b>미니멀</b> 아이콘을 마지막 페이지 오른쪽 끝으로 끌어서 <b>새 페이지</b>를 만들어요</li>
-          <li><b>설정 → 집중 모드 → 독서 → 화면 사용자화</b>의 <b>홈 화면</b> → 방금 만든 페이지만 선택</li>
+          <li>${setBtn('설정', '설정 열기')}검색창에 ${cp('집중 모드')} → <b>독서</b> → <b>화면 사용자화</b>의 <b>홈 화면</b> → 방금 만든 페이지만 선택</li>
         </ol>`,
       },
       {
@@ -851,8 +856,9 @@
           <li>막은 앱을 열어 보기 → 바로 홈으로 튕기면 성공</li>
           <li>이 웹앱에서 <b>끄기</b> → ${secs} 관문 → 컬러로 돌아오면 성공</li>
         </ol>
-        <p class="note">흑백이 아니라 다른 색으로 바뀌면: ${find('색상 필터')}에서 <b>흑백</b>을 골라 주세요.</p>
-        <p class="note">처음엔 ‘허용하겠습니까?’ 같은 질문이 몇 번 나와요. 모두 <b>허용</b>(있으면 ‘항상 허용’)을 눌러 주세요.</p>`,
+        <p class="note">흑백이 아니라 다른 색으로 바뀌면: 아래 버튼 → <b>색상 필터</b> → <b>흑백</b> 고르기</p>
+        ${setBtn('설정:색상필터', '색상 필터 화면 열기')}
+        <p class="note">‘허용하겠습니까?’가 나오면 모두 <b>항상 허용</b>을 눌러 주세요.</p>`,
       },
     ];
   }
@@ -1329,6 +1335,7 @@
     },
     openShortcutsApp() { window.location.href = 'shortcuts://'; },
     openTest() { go('test'); },
+    runMain(el) { window.location.href = shortcutUrl(mainShortcut(), el.dataset.cmd || ''); },
     openNewAutomation() { window.location.href = 'shortcuts://create-automation'; },
     testOpen(el) {
       const t = TEST_ITEMS.find(x => x.id === el.dataset.id);
