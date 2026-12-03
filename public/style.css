@@ -290,3 +290,6 @@ a.btn.primary { color: var(--bg); }
 /* 보호자 비밀번호 */
 .pin-input { display: block; width: 100%; box-sizing: border-box; margin: 14px 0 6px; padding: 14px; font-size: 22px; letter-spacing: .3em; text-align: center; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--fg); }
 .text-btn.small { font-size: 14px; margin-top: 10px; color: var(--muted); }
+.test-group { margin: 22px 0 6px; font-size: 15px; }
+.test-row { margin: 10px 0 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.test-row .note { margin: 6px 0; }

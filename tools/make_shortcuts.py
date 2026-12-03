@@ -1,10 +1,17 @@
-"""미니멀 단축어 파일(.shortcut)을 만들고 shortcuts sign으로 서명해요.
+"""단축어 '미니멀' 하나를 만들고 shortcuts sign으로 서명해요.
 
 Mac에서만 돼요(shortcuts 명령, iCloud 로그인 필요).
 실행 (저장소 루트에서): python3 tools/make_shortcuts.py
-결과: public/shortcuts/ (서명된 파일, 웹앱 설정 가이드의 '추가' 버튼이 이걸 받아요)
-     dist/shortcuts-unsigned/ (서명 전 파일, git에 안 올라가요)
-여기 목록을 바꾸면 public/app.js의 SHORTCUT_FILES도 같이 바꿔요.
+결과: public/shortcuts/미니멀.shortcut (서명된 파일)
+     dist/shortcuts-unsigned/미니멀.shortcut (서명 전, git에 안 올라가요)
+
+웹앱은 shortcuts://run-shortcut?name=미니멀&input=text&text=<명령> 으로 불러요.
+  켜기   → minimal.txt에 '켜짐' → 색상 필터 켬 → 집중 모드 켬(끌 때까지) → 홈 화면
+  끄기   → minimal.txt에 '꺼짐' → 색상 필터 끔 → 집중 모드 끔
+  앱 이름(APPS) → 그 앱 열기
+  (입력 없음) → 자동화가 부를 때. minimal.txt가 '켜짐'이면 집중 모드·색상 필터 다시 켜고 홈 화면으로.
+     · 자동화 '앱이 열릴 때'(SNS 튕기기)와 '집중 모드를 끌 때'(몰래 끄기 방지)가 둘 다 이걸 써요.
+APPS를 바꾸면 public/app.js의 MAIN_APPS도 같이 바꿔요.
 """
 import plistlib
 import subprocess
@@ -14,125 +21,135 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 UNSIGNED = ROOT / 'dist' / 'shortcuts-unsigned'
 SIGNED = ROOT / 'public' / 'shortcuts'
-
+NAME = '미니멀'
 STATE_FILE = 'minimal.txt'
-FOCUS_NAME = '미니멀'
-# 직접 만든 집중 모드는 폰마다 ID가 달라요. 그래서 '추가'할 때 고르게 해요(가져오기 질문).
-FOCUS_PLACEHOLDER = {'Identifier': 'com.apple.focus.custom', 'DisplayString': FOCUS_NAME}
+
+# 아이폰에 원래 들어 있는 '독서' 집중 모드. 직접 만든 집중 모드는 폰마다 ID가 달라서 공유가 안 돼요.
+FOCUS = {'Identifier': 'com.apple.focus.reading', 'DisplayString': '독서'}
+
+# (웹앱이 보내는 이름, 번들 ID, 앱 이름, 팀 ID). 다른 회사 앱 번들 ID는 itunes.apple.com/search로 찾아요.
+APPS = [
+    ('전화', 'com.apple.mobilephone', '전화', '0000000000'),
+    ('카메라', 'com.apple.camera', '카메라', '0000000000'),
+    ('알람', 'com.apple.mobiletimer', '시계', '0000000000'),
+    ('계산기', 'com.apple.calculator', '계산기', '0000000000'),
+    ('지도', 'com.apple.Maps', '지도', '0000000000'),
+    ('음악', 'com.apple.Music', '음악', '0000000000'),
+    ('열품타', 'com.pallo.passionTimerScoped', '열품타', None),
+]
 
 
 def uid():
     return str(uuid.uuid4()).upper()
 
 
-def text_action(text):
-    u = uid()
-    return u, {
-        'WFWorkflowActionIdentifier': 'is.workflow.actions.gettext',
-        'WFWorkflowActionParameters': {'UUID': u, 'WFTextActionText': text},
-    }
+def act(ident, **params):
+    params.setdefault('UUID', uid())
+    return {'WFWorkflowActionIdentifier': ident, 'WFWorkflowActionParameters': params}
 
 
-def save_file_action(input_uuid):
-    return {
-        'WFWorkflowActionIdentifier': 'is.workflow.actions.documentpicker.save',
-        'WFWorkflowActionParameters': {
-            'UUID': uid(),
-            'WFAskWhereToSave': False,
-            'WFFileDestinationPath': STATE_FILE,
-            'WFSaveFileOverwrite': True,
-            'WFInput': {
-                'Value': {'OutputUUID': input_uuid, 'Type': 'ActionOutput', 'OutputName': '텍스트'},
-                'WFSerializationType': 'WFTextTokenAttachment',
-            },
-        },
-    }
+def out_ref(action, name):
+    """앞 동작의 결과를 가리키는 값."""
+    return {'OutputUUID': action['WFWorkflowActionParameters']['UUID'], 'Type': 'ActionOutput', 'OutputName': name}
 
 
-def focus_action(enabled):
-    p = {
-        'UUID': uid(),
-        'Operation': 'Turn',
-        'Enabled': 1 if enabled else 0,
-        'FocusModes': FOCUS_PLACEHOLDER,
-    }
-    if enabled:
+def attach(value):
+    return {'Value': value, 'WFSerializationType': 'WFTextTokenAttachment'}
+
+
+def var_input(value):
+    return {'Type': 'Variable', 'Variable': attach(value)}
+
+
+SHORTCUT_INPUT = {'Type': 'ExtensionInput'}
+
+
+def if_block(input_value, condition, body, string=None):
+    """만약 … 이면 body, 만약 종료."""
+    g = uid()
+    start = {'GroupingIdentifier': g, 'WFControlFlowMode': 0, 'WFCondition': condition, 'WFInput': var_input(input_value)}
+    if string is not None:
+        start['WFConditionalActionString'] = string
+    return [
+        act('is.workflow.actions.conditional', **start),
+        *body,
+        act('is.workflow.actions.conditional', GroupingIdentifier=g, WFControlFlowMode=2),
+    ]
+
+
+def save_state(text):
+    t = act('is.workflow.actions.gettext', WFTextActionText=text)
+    s = act('is.workflow.actions.documentpicker.save', WFAskWhereToSave=False, WFFileDestinationPath=STATE_FILE,
+            WFSaveFileOverwrite=True, WFInput=attach(out_ref(t, '텍스트')))
+    return [t, s]
+
+
+def color_filter(on):
+    return act('com.apple.UniversalAccess.UASettingsShortcuts.UAToggleColorFiltersIntent',
+               operation='turn', state=bool(on), ShowWhenRun=False)
+
+
+def focus(on):
+    p = {'Operation': 'Turn', 'Enabled': 1 if on else 0, 'FocusModes': FOCUS}
+    if on:
         p['AssertionType'] = 'Turned Off'  # 끌 때까지
-    return {'WFWorkflowActionIdentifier': 'is.workflow.actions.dnd.set', 'WFWorkflowActionParameters': p}
+    return act('is.workflow.actions.dnd.set', **p)
 
 
-def focus_question(index, verb):
-    return {
-        'ActionIndex': index,
-        'Category': 'Parameter',
-        'ParameterKey': 'FocusModes',
-        'Text': f"{verb} 집중 모드를 골라 주세요. ‘{FOCUS_NAME}’을 고르면 돼요.",
-        'DefaultValue': FOCUS_PLACEHOLDER,
-    }
+def home():
+    return act('is.workflow.actions.returntohomescreen')
 
 
-def open_app_action(bundle, name):
-    return {
-        'WFWorkflowActionIdentifier': 'is.workflow.actions.openapp',
-        'WFWorkflowActionParameters': {
-            'UUID': uid(),
-            'WFAppIdentifier': bundle,
-            'WFSelectedApp': {'BundleIdentifier': bundle, 'Name': name, 'TeamIdentifier': '0000000000'},
-        },
-    }
+def open_app(bundle, name, team):
+    app = {'BundleIdentifier': bundle, 'Name': name}
+    if team:
+        app['TeamIdentifier'] = team
+    return act('is.workflow.actions.openapp', WFAppIdentifier=bundle, WFSelectedApp=app)
 
 
-def workflow(actions, questions=(), color=255, glyph=59446):
+def build_actions():
+    a = []
+    a += if_block(SHORTCUT_INPUT, 4, [*save_state('켜짐'), color_filter(True), focus(True), home()], '켜기')
+    a += if_block(SHORTCUT_INPUT, 4, [*save_state('꺼짐'), color_filter(False), focus(False)], '끄기')
+    for key, bundle, name, team in APPS:
+        a += if_block(SHORTCUT_INPUT, 4, [open_app(bundle, name, team)], key)
+    # 입력 없음: 자동화가 부른 경우
+    get_file = act('is.workflow.actions.documentpicker.open', WFGetFilePath=STATE_FILE,
+                   WFShowFilePicker=False, WFFileErrorIfNotFound=False)
+    get_text = act('is.workflow.actions.detect.text', WFInput=attach(out_ref(get_file, '파일')))
+    guard = if_block(out_ref(get_text, '텍스트'), 99, [focus(True), color_filter(True), home()], '켜짐')
+    a += if_block(SHORTCUT_INPUT, 101, [get_file, get_text, *guard])
+    return a
+
+
+def workflow(actions):
     return {
         'WFWorkflowClientVersion': '1146.14',
         'WFWorkflowMinimumClientVersion': 900,
         'WFWorkflowMinimumClientVersionString': '900',
-        'WFWorkflowIcon': {'WFWorkflowIconStartColor': color, 'WFWorkflowIconGlyphNumber': glyph},
-        'WFWorkflowImportQuestions': list(questions),
+        'WFWorkflowIcon': {'WFWorkflowIconStartColor': 255, 'WFWorkflowIconGlyphNumber': 59446},
+        'WFWorkflowImportQuestions': [],
         'WFWorkflowTypes': [],
-        'WFWorkflowInputContentItemClasses': [],
+        'WFWorkflowInputContentItemClasses': ['WFStringContentItem'],
         'WFWorkflowOutputContentItemClasses': [],
-        'WFWorkflowHasShortcutInputVariables': False,
+        'WFWorkflowHasShortcutInputVariables': True,
         'WFQuickActionSurfaces': [],
-        'WFWorkflowActions': list(actions),
+        'WFWorkflowActions': actions,
     }
 
 
-def build():
-    shortcuts = {}
-
-    # 단축어 ① 미니멀 켜기: 집중 모드 '미니멀' 켬 · 끌 때까지
-    shortcuts['미니멀 켜기'] = workflow([focus_action(True)], [focus_question(0, '켤')], color=255)
-
-    # 단축어 ② 미니멀 끄기: 텍스트 '해제' → 파일 저장(minimal.txt) → 집중 모드 끔
-    t_uuid, t = text_action('해제')
-    shortcuts['미니멀 끄기'] = workflow(
-        [t, save_file_action(t_uuid), focus_action(False)], [focus_question(2, '끌')], color=4282601983)
-
-    # 앱 열기 단축어 (애플 기본 앱만. 열품타처럼 다른 회사 앱은 폰에서 직접 만들어요)
-    apps = [
-        ('전화', 'com.apple.mobilephone', '전화'),
-        ('카메라', 'com.apple.camera', '카메라'),
-        ('알람', 'com.apple.mobiletimer', '시계'),
-        ('계산기', 'com.apple.calculator', '계산기'),
-        ('지도', 'com.apple.Maps', '지도'),
-        ('음악', 'com.apple.Music', '음악'),
-    ]
-    for title, bundle, app_name in apps:
-        shortcuts[title] = workflow([open_app_action(bundle, app_name)], color=463140863)
-
+def main():
     UNSIGNED.mkdir(parents=True, exist_ok=True)
-    SIGNED.mkdir(exist_ok=True)
-    for name, wf in shortcuts.items():
-        src = UNSIGNED / f'{name}.shortcut'
-        dst = SIGNED / f'{name}.shortcut'
-        with open(src, 'wb') as f:
-            plistlib.dump(wf, f, fmt=plistlib.FMT_BINARY)
-        r = subprocess.run(['shortcuts', 'sign', '--mode', 'anyone', '--input', str(src), '--output', str(dst)],
-                           capture_output=True, text=True)
-        ok = r.returncode == 0 and dst.exists()
-        print(('서명 완료 ' if ok else '서명 실패 ') + name, (r.stderr or r.stdout).strip())
+    SIGNED.mkdir(parents=True, exist_ok=True)
+    src = UNSIGNED / f'{NAME}.shortcut'
+    dst = SIGNED / f'{NAME}.shortcut'
+    with open(src, 'wb') as f:
+        plistlib.dump(workflow(build_actions()), f, fmt=plistlib.FMT_BINARY)
+    r = subprocess.run(['shortcuts', 'sign', '--mode', 'anyone', '--input', str(src), '--output', str(dst)],
+                       capture_output=True, text=True)
+    ok = r.returncode == 0 and dst.exists()
+    print(('서명 완료 ' if ok else '서명 실패 ') + NAME, (r.stderr or r.stdout).strip())
 
 
 if __name__ == '__main__':
-    build()
+    main()

@@ -5,7 +5,7 @@
  * 미니멀 모드 켜기/끄기는 iOS 단축어(집중 모드 + 자동화)를 실행해서 이뤄져요.
  */
 (() => {
-  const VERSION = '1.3.0';
+  const VERSION = '1.4.0';
   const KEY = 'minimal.v1';
   const DAY = 86400000;
   const MIN = 60000;
@@ -120,8 +120,7 @@
         quotes: DEFAULT_QUOTES.slice(),
         dday: { label: '', date: '' },
         gateSeconds: 60,
-        shortcutOn: '미니멀 켜기',
-        shortcutOff: '미니멀 끄기',
+        shortcutMain: '미니멀', // 켜기·끄기·앱 열기를 다 하는 단축어 하나 (tools/make_shortcuts.py)
         apps: DEFAULT_APP_NAMES.map(presetApp),
         pomoWork: 25,
         pomoBreak: 5,
@@ -138,6 +137,7 @@
       guideStarted: false, // 가이드를 한 번이라도 열었으면 홈에 '이어서 하기'를 보여 줘요
       guideResume: null, // 가이드를 보다가 나갔으면 {at, step}: 다시 열 때 그 자리로
       quoteShift: { day: '', n: 0 },
+      linkTest: {}, // 연결 테스트 결과 {항목 id: 'ok' | 'no'}
       lastOff: null,
       ypLog: {}, // 열품타 공부 시간(분): { 'YYYY-MM-DD': 분 }
       pinFail: { n: 0, until: 0 }, // 비밀번호를 여러 번 틀리면 잠깐 잠가요
@@ -242,20 +242,19 @@
   }
   const todayCount = key => (state.counters[dayKey()] || {})[key] || 0;
 
-  // 설정 가이드에서 '추가' 버튼으로 받는 단축어 파일(public/shortcuts/, tools/make_shortcuts.py로 만들어요)
-  const SHORTCUT_FILES = ['미니멀 켜기', '미니멀 끄기', '전화', '카메라', '알람', '계산기', '지도', '음악'];
-  const shortcutFileUrl = name => './shortcuts/' + encodeURIComponent(name) + '.shortcut';
-  function shortcutName(which) {
-    const s = state.settings;
-    const v = (which === 'on' ? s.shortcutOn : s.shortcutOff) || '';
-    return v.trim() || (which === 'on' ? '미니멀 켜기' : '미니멀 끄기');
-  }
-  const shortcutUrl = name => 'shortcuts://run-shortcut?name=' + encodeURIComponent(name);
+  // 단축어 '미니멀' 하나가 켜기·끄기·앱 열기를 다 해요. 웹앱은 이름과 명령(글자)만 보내요.
+  // 이 목록은 tools/make_shortcuts.py의 APPS와 같아야 해요.
+  const MAIN_APPS = ['전화', '카메라', '알람', '계산기', '지도', '음악', '열품타'];
+  // 단축어 추가 iCloud 링크 (Mac 단축어 앱 → 오른쪽 클릭 → 공유 → iCloud 링크 복사). 비어 있으면 '준비 중'.
+  const SHORTCUT_ICLOUD = '';
+  function mainShortcut() { return String(state.settings.shortcutMain || '').trim() || '미니멀'; }
+  const shortcutUrl = (name, text) => 'shortcuts://run-shortcut?name=' + encodeURIComponent(name) +
+    (text ? '&input=text&text=' + encodeURIComponent(text) : '');
 
   function appUrl(a) {
     const v = String(a.value || '').trim();
     switch (a.kind) {
-      case 'shortcut': return shortcutUrl(v || a.name);
+      case 'shortcut': return MAIN_APPS.includes(v || a.name) ? shortcutUrl(mainShortcut(), v || a.name) : shortcutUrl(v || a.name);
       case 'tel': return v ? 'tel:' + v.replace(/[^0-9+*#]/g, '') : '';
       case 'sms': return 'sms:' + v.replace(/[^0-9+]/g, '');
       case 'web': return !v ? '' : /^https?:\/\//i.test(v) ? v : 'https://' + v;
@@ -711,9 +710,9 @@
 
       ${isIphone() ? `<section class="section">
         <h2>단축어 이름</h2>
-        <label class="field col"><span>켤 때 실행</span><input type="text" data-input="shortcutOn" value="${esc(s.shortcutOn)}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-        <label class="field col"><span>끌 때 실행</span><input type="text" data-input="shortcutOff" value="${esc(s.shortcutOff)}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-        <p class="note">단축어 앱에 만든 단축어 이름과 띄어쓰기까지 똑같아야 해요.</p>
+        <label class="field col"><span>켜기·끄기·앱 열기에 쓰는 단축어</span><input type="text" data-input="shortcutMain" value="${esc(mainShortcut())}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+        <p class="note">단축어 앱의 이름과 띄어쓰기까지 똑같아야 해요. 보통은 그대로 두면 돼요.</p>
+        <button class="btn ghost sm" data-action="openTest">연결 테스트</button>
       </section>
 
       <section class="section">
@@ -768,26 +767,15 @@
   /* ---------- 화면: 설정 가이드 ---------- */
   function guideSteps() {
     const s = state.settings;
-    const on = esc(shortcutName('on')), off = esc(shortcutName('off'));
+    const main = esc(mainShortcut());
     const secs = secsLabel(s.gateSeconds);
     const here = esc(location.href.split('#')[0].split('?')[0]);
-    const scApps = s.apps.filter(a => a.kind === 'shortcut');
     // 복사 버튼이 붙은 글자, 설정 검색 안내, 단축어 앱 열기 버튼
     const cp = t => `<code>${t}</code><button type="button" class="copy" data-action="copyText" data-text="${t}" aria-label="${t} 복사">복사</button>`;
     const find = w => `<p class="tip"><b>바로 가기</b> 설정 앱 첫 화면을 아래로 살짝 당기면 나오는 검색창에 ${cp(w)} 붙여넣기</p>`;
     const scBtn = '<p class="tip"><button type="button" class="btn sm" data-action="openShortcutsApp">단축어 앱 열기</button></p>';
-    // 서명된 단축어 파일 받기 버튼. 이름을 바꿨으면 추가한 뒤 단축어 이름도 똑같이 바꿔야 해요.
-    const addSc = (file, label) => `<a class="btn primary sm" href="${shortcutFileUrl(file)}" target="_blank" rel="noopener">‘${esc(label || file)}’ 추가</a>`;
-    const addHow = (file, name, focus) => `
-        <p class="tip">${addSc(file)}</p>
-        <ol>
-          <li>버튼을 누르면 단축어 앱이 열려요. 아래로 내려 <b>단축어 추가</b></li>
-          ${focus ? '<li>“집중 모드를 골라 주세요”가 나오면 <b>미니멀</b> 선택</li>' : ''}
-          ${name !== file ? `<li>추가한 단축어 이름을 ${cp(name)}(으)로 바꾸기 (설정에서 이름을 바꿔서 그래요)</li>` : ''}
-        </ol>
-        <p class="note">추가 화면이 안 뜨거나 ‘신뢰하지 않는 단축어’라고 나오면 아래 <b>직접 만들기</b>를 따라 해요. 같은 이름의 단축어가 이미 있으면 먼저 지워 주세요(이름 뒤에 2가 붙으면 안 돼요).</p>`;
-    const manual = inner => `<details class="manual"><summary>직접 만들기</summary>${inner}</details>`;
-    const fileSetting = `<b>저장할 위치 묻기</b> 끄기 · 경로 ${cp('minimal.txt')} · <b>덮어쓰기</b> 켜기`;
+    const runMain = `<b>단축어 실행</b> 동작 하나만 넣고, 실행할 단축어로 ${cp(main)} 고르기`;
+    const auto = '→ <b>즉시 실행</b> 선택, <b>실행하면 알리기</b> 끄기 → 다음 → <b>새로운 빈 자동화</b>';
     return [
       {
         id: 'install', title: '이 웹앱을 홈 화면에 추가', time: '1분', body: `
@@ -799,132 +787,113 @@
         </ol>`,
       },
       {
-        id: 'gray', title: '흑백 필터 준비', time: '1분', body: `
-        ${find('색상 필터')}
+        id: 'shortcut', title: `단축어 ‘${main}’ 추가`, time: '30초', body: `
+        ${SHORTCUT_ICLOUD
+          ? `<p class="tip"><a class="btn primary sm" href="${esc(SHORTCUT_ICLOUD)}" target="_blank" rel="noopener">‘${main}’ 단축어 추가</a></p>
         <ol>
-          <li><b>설정 → 손쉬운 사용 → 디스플레이 및 텍스트 크기 → 색상 필터</b></li>
-          <li><b>색상 필터</b>를 켜고 <b>흑백</b> 선택</li>
-          <li>다시 <b>색상 필터</b>를 끄기 (흑백 선택은 기억돼요)</li>
-        </ol>
-        <p class="note">나중에 단축어가 색상 필터를 켜면 여기서 고른 흑백으로 켜져요.</p>`,
+          <li>버튼을 누르면 단축어 앱이 열려요</li>
+          <li>아래 <b>단축어 추가</b>를 누르면 끝</li>
+        </ol>`
+          : '<p class="note">추가 버튼을 준비하고 있어요. 조금만 기다려 주세요.</p>'}
+        <p class="note">켜기·끄기·흑백·앱 열기를 이 단축어 하나가 다 해요.</p>`,
       },
       {
-        id: 'focus', title: '집중 모드 ‘미니멀’ 만들기', time: '3분', body: `
+        id: 'focus', title: '집중 모드 ‘독서’ 준비', time: '2분', body: `
         ${find('집중 모드')}
         <ol>
-          <li><b>설정 → 집중 모드</b> → 오른쪽 위 <b>+</b> → <b>사용자화</b>(직접 만들기)</li>
-          <li>이름 ${cp('미니멀')} 입력, 아이콘·색 고르고 다음</li>
-          <li><b>알림 허용 → 사람</b>: 가족처럼 꼭 연락받아야 하는 사람 추가 (이 사람들 전화도 와요)</li>
+          <li><b>설정 → 집중 모드</b> → 목록에 <b>독서</b>가 없으면 오른쪽 위 <b>+</b> → <b>독서</b></li>
+          <li><b>알림 허용 → 사람</b>: 가족처럼 꼭 연락받아야 하는 사람 추가</li>
           <li><b>알림 허용 → 앱</b>: <b>메시지, 카카오톡</b>처럼 꼭 필요한 앱만 추가</li>
         </ol>
-        <p class="note">팁: 카카오톡 안에서 단톡방·오픈채팅 알림을 꺼 두면 훨씬 조용해져요.</p>`,
+        <p class="note">미니멀 모드는 아이폰에 원래 있는 ‘독서’ 집중 모드를 써요. 그래서 따로 만들 필요가 없어요.</p>`,
       },
       {
-        id: 'page', title: '미니멀 전용 홈 화면 만들기', time: '3분', body: `
+        id: 'aBlock', title: '자동화 ① SNS 열면 홈으로 튕기기', time: '2분', body: `
+        ${scBtn}
+        <ol>
+          <li>단축어 앱 → 아래 <b>자동화</b> 탭 → <b>+</b> → <b>앱</b></li>
+          <li><b>선택</b>을 눌러 막을 앱을 전부 체크<br>
+            <span class="note">인스타그램, 틱톡, 유튜브, X, 스레드, 크롬, 네이버, 웹툰 앱 등</span></li>
+          <li><b>열릴 때</b>만 체크 ${auto}</li>
+          <li>${runMain}</li>
+        </ol>
+        <p class="note">미니멀 모드일 때만 홈으로 튕기고, 평소에는 아무 일도 없어요. Safari는 넣지 마세요(이 웹앱까지 튕길 수 있어요).</p>`,
+      },
+      {
+        id: 'aOff', title: '자동화 ② 몰래 끄면 다시 켜기 (선택)', time: '1분', body: `
+        ${scBtn}
+        <ol>
+          <li><b>자동화</b> 탭 → <b>+</b> → <b>집중 모드</b> → <b>독서</b> → <b>끌 때</b>만 체크 ${auto}</li>
+          <li>${runMain}</li>
+        </ol>
+        <p class="note">제어 센터에서 몰래 꺼도 다시 켜져요. 끄는 길은 이 웹앱의 ${secs} 관문뿐이에요.</p>
+        <p class="note">비상 탈출: 단축어 앱 → 자동화에서 이 자동화를 끄면 돼요.</p>`,
+      },
+      {
+        id: 'page', title: '미니멀 전용 홈 화면 (선택)', time: '3분', body: `
         <ol>
           <li>홈 화면 빈 곳을 길게 눌러 편집 모드로 들어가요</li>
-          <li><b>미니멀</b> 아이콘을 끌어서 마지막 페이지의 오른쪽 끝으로 넘기면 <b>새 페이지</b>가 생겨요. 이 페이지엔 미니멀 아이콘만 둬요</li>
-          <li><b>설정 → 집중 모드 → 미니멀 → 화면 사용자화</b>의 <b>홈 화면</b> → 방금 만든 페이지만 선택<br><span class="note">설정 검색창에 ${cp('집중 모드')}를 넣으면 빨라요.</span></li>
-          <li><b>Dock 정리</b>: 맨 아래 Dock은 모든 페이지에 보여요. 인스타·유튜브·Safari는 빼고 전화·메시지 정도만 남겨요</li>
-          <li>(선택) 같은 곳에서 <b>잠금 화면</b>도 무늬 없는 단순한 걸로 연결하면 더 미니멀폰 같아요</li>
+          <li><b>미니멀</b> 아이콘을 마지막 페이지 오른쪽 끝으로 끌어서 <b>새 페이지</b>를 만들어요</li>
+          <li><b>설정 → 집중 모드 → 독서 → 화면 사용자화</b>의 <b>홈 화면</b> → 방금 만든 페이지만 선택</li>
         </ol>`,
       },
       {
-        id: 'sOn', title: `단축어 ① ‘${on}’`, time: '1분', body: `
-        ${addHow('미니멀 켜기', shortcutName('on'), true)}
-        ${manual(`${scBtn}
+        id: 'test', title: '테스트', time: '1분', body: `
         <ol>
-          <li><b>단축어</b> 앱 → 아래 <b>단축어</b> 탭 → 오른쪽 위 <b>+</b></li>
-          <li>검색창에 ${cp('집중')} → <b>집중 모드 설정</b> 추가</li>
-          <li>파란 글씨를 눌러 <b>미니멀 · 켬 · 끌 때까지</b>로 맞추기</li>
-          <li>맨 위 이름을 ${cp(on)}(으)로 바꾸고 <b>완료</b></li>
-        </ol>`)}
-        <p class="note">이름은 이 웹앱 설정의 ‘단축어 이름’과 띄어쓰기까지 똑같아야 해요.</p>`,
-      },
-      {
-        id: 'sOff', title: `단축어 ② ‘${off}’`, time: '1분', body: `
-        ${addHow('미니멀 끄기', shortcutName('off'), true)}
-        ${manual(`${scBtn}
-        <p>새 단축어를 만들고 동작 3개를 이 순서로 넣어요.</p>
-        <ol>
-          <li><b>텍스트</b> → 내용 ${cp('해제')}</li>
-          <li><b>파일 저장</b> → ${fileSetting}</li>
-          <li><b>집중 모드 설정</b> → <b>미니멀 · 끔</b></li>
-        </ol>
-        <p>이름: ${cp(off)}</p>`)}
-        <p class="note">‘해제’는 “관문을 통과해서 끈 것”이라는 표시예요. 자동화 ②가 이걸 확인해요.</p>`,
-      },
-      {
-        id: 'aOn', title: '자동화 ① 켜지면 흑백으로', time: '2분', body: `
-        ${scBtn}
-        <ol>
-          <li>단축어 앱 → <b>자동화</b> 탭 → <b>+</b> → <b>집중 모드</b></li>
-          <li><b>미니멀</b> 선택 → <b>켤 때</b>만 체크</li>
-          <li><b>즉시 실행</b> 선택, <b>실행하면 알리기</b> 끄기 → 다음 → <b>새로운 빈 자동화</b></li>
-          <li>동작을 순서대로:
-            <ul>
-              <li><b>텍스트</b> ${cp('켜짐')}</li>
-              <li><b>파일 저장</b> → ${fileSetting}</li>
-              <li><b>색상 필터 설정</b> → <b>켬</b></li>
-              <li><b>홈 화면으로 이동</b></li>
-            </ul>
-          </li>
-        </ol>`,
-      },
-      {
-        id: 'aOff', title: '자동화 ② 몰래 끄면 다시 켜기', time: '3분', body: `
-        ${scBtn}
-        <ol>
-          <li><b>+</b> → <b>집중 모드</b> → <b>미니멀</b> → <b>끌 때</b>만 체크 → <b>즉시 실행</b>, 알리기 끄기 → <b>새로운 빈 자동화</b></li>
-          <li><b>파일 가져오기</b>(‘폴더에서 파일 가져오기’일 수도 있어요) → <b>문서 선택기 보기</b> 끄기 · 경로 ${cp('minimal.txt')} · <b>찾을 수 없으면 오류</b> 끄기</li>
-          <li><b>만약</b> 추가 → 조건 <b>다음을 포함함</b> · 값 ${cp('해제')}</li>
-          <li><b>만약</b>과 <b>그렇지 않으면</b> 사이에: <b>텍스트</b> ${cp('꺼짐')} → <b>파일 저장</b>(위와 같은 설정) → <b>색상 필터 설정 · 끔</b></li>
-          <li><b>그렇지 않으면</b>과 <b>만약 종료</b> 사이에: <b>집중 모드 설정 · 미니멀 · 켬 · 끌 때까지</b></li>
-        </ol>
-        <p class="note">이제 제어 센터에서 몰래 꺼도 바로 다시 켜져요. 끄는 길은 이 웹앱의 ${secs} 관문뿐이에요.</p>
-        <p class="note">‘만약’에 ‘포함’ 조건이 안 보이면, 파일 가져오기 바로 다음에 <b>입력에서 텍스트 가져오기</b>를 넣고 그 결과로 비교하세요.</p>
-        <p class="note">비상 탈출: 단축어 앱 → 자동화에서 이 자동화를 끄면 평범한 집중 모드로 돌아가요. 수면 집중 모드를 쓴다면 자기 전에 웹앱에서 미니멀을 꺼 주세요(둘이 부딪혀요).</p>`,
-      },
-      {
-        id: 'aBlock', title: '자동화 ③ SNS 열면 홈으로 튕기기', time: '3분', body: `
-        ${scBtn}
-        <ol>
-          <li><b>+</b> → <b>앱</b> → <b>선택</b>을 눌러 막을 앱을 전부 체크<br>
-            <span class="note">인스타그램, 틱톡, 유튜브, X, 스레드, Safari, 크롬, 네이버, 웹툰 앱 등 깔려 있는 것 전부</span></li>
-          <li><b>열릴 때</b>(열림)만 체크 → <b>즉시 실행</b>, 알리기 끄기 → <b>새로운 빈 자동화</b></li>
-          <li><b>파일 가져오기</b> → 자동화 ②와 같은 설정 (<code>minimal.txt</code>)</li>
-          <li><b>만약</b> → 조건 <b>다음을 포함함</b> · 값 ${cp('켜짐')}</li>
-          <li><b>만약</b> 안쪽에 <b>홈 화면으로 이동</b> (그렇지 않으면 칸은 비워 둬요)</li>
-        </ol>
-        <p class="note">미니멀 모드일 때만 열자마자 홈으로 튕기고, 평소에는 아무 일도 없어요.</p>
-        <p class="note">Safari를 넣었는데 이 웹앱까지 튕기면 목록에서 Safari만 빼 주세요.</p>`,
-      },
-      {
-        id: 'apps', title: '앱 열기 단축어 만들기', time: '앱당 30초', body: `
-        ${scBtn}
-        <p>홈 목록에서 ‘단축어’로 여는 앱은, 이름이 똑같은 단축어가 하나씩 필요해요.</p>
-        ${scApps.length
-          ? `<ul class="sc-list">${scApps.map(a => {
-              const n = a.value.trim() || a.name;
-              return SHORTCUT_FILES.includes(n)
-                ? `<li>${addSc(n)} <span class="note">누르고 <b>단축어 추가</b></span></li>`
-                : `<li>${cp(esc(n))} → ${esc(a.name)} 앱 열기 <span class="note">(직접 만들기)</span></li>`;
-            }).join('')}</ul>`
-          : '<p class="note">지금 목록에는 단축어가 필요한 앱이 없어요.</p>'}
-        <p><b>직접 만들기</b>: 단축어 앱 → <b>+</b> → <b>앱 열기</b> → 열 앱 고르기 → 이름을 위와 똑같이 저장</p>
-        <p class="note">‘음악’은 Apple Music으로 열려요. 멜론·유튜브 뮤직을 쓰면 추가한 단축어를 열어 앱만 바꿔 주세요. 열품타처럼 버튼이 없는 앱은 직접 만들어요.</p>`,
-      },
-      {
-        id: 'test', title: '테스트', time: '2분', body: `
-        <ol>
-          <li>홈에서 <b>미니멀 모드 켜기</b> → 단축어 앱이 잠깐 열렸다가 <b>흑백 + 미니멀 홈 화면</b>이 되면 성공</li>
-          <li>앱 보관함에서 인스타그램을 열어 보기 → 바로 홈으로 튕기면 성공</li>
-          <li>제어 센터에서 집중 모드를 꺼 보기 → 다시 켜지면 성공</li>
+          <li>홈에서 <b>미니멀 모드 켜기</b> → 단축어 앱이 잠깐 열렸다가 <b>흑백 + 홈 화면</b>이 되면 성공</li>
+          <li>막은 앱을 열어 보기 → 바로 홈으로 튕기면 성공</li>
           <li>이 웹앱에서 <b>끄기</b> → ${secs} 관문 → 컬러로 돌아오면 성공</li>
         </ol>
+        <p class="note">흑백이 아니라 다른 색으로 바뀌면: ${find('색상 필터')}에서 <b>흑백</b>을 골라 주세요.</p>
         <p class="note">처음엔 ‘허용하겠습니까?’ 같은 질문이 몇 번 나와요. 모두 <b>허용</b>(있으면 ‘항상 허용’)을 눌러 주세요.</p>`,
       },
     ];
+  }
+
+  /* ---------- 화면: 연결 테스트 (설정 바로 가기 주소가 이 아이폰에서 되는지 확인) ---------- */
+  const TEST_ITEMS = [
+    { id: 'on', group: '단축어', label: '미니멀 켜기', expect: '독서 집중 모드 + 흑백 + 홈 화면', run: '켜기' },
+    { id: 'off', group: '단축어', label: '미니멀 끄기', expect: '집중 모드 꺼짐 + 컬러', run: '끄기' },
+    { id: 'phone', group: '단축어', label: '전화 열기', expect: '전화 앱', run: '전화' },
+    { id: 'ypt', group: '단축어', label: '열품타 열기', expect: '열품타 앱', run: '열품타' },
+    { id: 'cf1', group: '설정 바로 가기', label: '색상 필터', expect: '디스플레이 및 텍스트 크기 화면', url: 'App-prefs:ACCESSIBILITY&path=DISPLAY_AND_TEXT' },
+    { id: 'cf2', group: '설정 바로 가기', label: '손쉬운 사용', expect: '손쉬운 사용 화면', url: 'App-prefs:ACCESSIBILITY' },
+    { id: 'fo1', group: '설정 바로 가기', label: '집중 모드', expect: '집중 모드 화면', url: 'App-prefs:FOCUS' },
+    { id: 'fo2', group: '설정 바로 가기', label: '집중 모드 (예전 이름)', expect: '집중 모드 화면', url: 'App-prefs:DO_NOT_DISTURB' },
+    { id: 'root', group: '설정 바로 가기', label: '설정 첫 화면', expect: '설정 앱', url: 'App-prefs:' },
+    { id: 'p1', group: '설정 바로 가기', label: '색상 필터 (다른 방식)', expect: '디스플레이 및 텍스트 크기 화면', url: 'prefs:root=ACCESSIBILITY&path=DISPLAY_AND_TEXT' },
+    { id: 'sc1', group: '단축어 앱 바로 가기', label: '미니멀 단축어 보기', expect: '미니멀 단축어 편집 화면', url: 'shortcuts://open-shortcut?name=' + encodeURIComponent('미니멀') },
+    { id: 'sc2', group: '단축어 앱 바로 가기', label: '새 자동화', expect: '자동화 만들기 화면', url: 'shortcuts://create-automation' },
+  ];
+  function iosVersion() { const m = navigator.userAgent.match(/OS (\d+)[_.](\d+)/); return m ? `${m[1]}.${m[2]}` : '알 수 없음'; }
+  function testSummary() {
+    const r = state.linkTest || {};
+    return [`iOS ${iosVersion()} · ${isStandalone() ? '홈 화면 앱' : 'Safari'}`,
+      ...TEST_ITEMS.map(t => `${t.label}: ${r[t.id] === 'ok' ? '됨' : r[t.id] === 'no' ? '안 됨' : '안 해 봄'}`)].join('\n');
+  }
+  function viewTest() {
+    const r = state.linkTest || {};
+    let group = '';
+    return `
+    <section class="view guide">
+      <div class="topbar"><button class="back" data-action="settings">‹ 설정</button></div>
+      <h1 class="title">연결 테스트</h1>
+      <p class="lead">버튼을 하나씩 눌러 보고, 돌아와서 <b>됨</b> 또는 <b>안 됨</b>을 눌러 주세요. 다 했으면 맨 아래 <b>결과 복사</b>.</p>
+      ${TEST_ITEMS.map(t => {
+        const head = t.group !== group ? `<h2 class="test-group">${(group = t.group)}</h2>` : '';
+        return `${head}
+        <div class="test-row">
+          <button class="btn sm" data-action="testOpen" data-id="${t.id}">${t.label}</button>
+          <p class="note">기대: ${t.expect}</p>
+          <div class="seg" role="group" aria-label="${t.label} 결과">
+            <button data-action="testMark" data-id="${t.id}" data-v="ok" aria-pressed="${r[t.id] === 'ok'}">됨</button>
+            <button data-action="testMark" data-id="${t.id}" data-v="no" aria-pressed="${r[t.id] === 'no'}">안 됨</button>
+          </div>
+        </div>`;
+      }).join('')}
+      <button class="btn primary sm" data-action="testCopy">결과 복사</button>
+      <p class="note">미니멀 켜기를 눌러 봤다면 <b>미니멀 끄기</b>도 꼭 눌러서 원래대로 돌려 주세요.</p>
+    </section>`;
   }
 
   function viewGuide() {
@@ -939,7 +908,7 @@
         <span class="progress-text" data-bind="guideProgress">${done} / ${steps.length}</span>
       </div>
       <h1 class="title">설정 가이드</h1>
-      <p class="lead">한 번만 해 두면 돼요. 15~20분 정도 걸려요. 끝낸 단계는 왼쪽 동그라미를 눌러 체크하세요.</p>
+      <p class="lead">한 번만 해 두면 돼요. 5분 정도 걸려요. 끝낸 단계는 왼쪽 동그라미를 눌러 체크하세요.</p>
       <p class="note">iOS 17 이상 기준이에요. iOS 버전에 따라 메뉴 이름이 조금 다를 수 있으니, 비슷한 이름을 찾거나 검색창을 써 보세요.</p>
       <div class="steps">
         ${steps.map((st, i) => `
@@ -1088,17 +1057,17 @@
   }
 
   /* ---------- 모드 켜기/끄기 ---------- */
-  function runShortcut(name) {
+  function runShortcut(name, text) {
     if (!name) return;
     // 화면이 먼저 바뀐 다음 단축어 앱으로 넘어가게 살짝 기다려요.
-    setTimeout(() => { window.location.href = shortcutUrl(name); }, 150);
+    setTimeout(() => { window.location.href = shortcutUrl(name, text); }, 150);
   }
 
   function startMode() {
     if (!state.mode.on) state.mode = { on: true, since: Date.now() };
     save();
     render();
-    runShortcut(shortcutName('on'));
+    runShortcut(mainShortcut(), '켜기');
   }
 
   function endMode(reason) {
@@ -1109,7 +1078,7 @@
     bump('unlocked');
     save();
     go('home');
-    runShortcut(shortcutName('off'));
+    runShortcut(mainShortcut(), '끄기');
   }
 
   function openApp(a) {
@@ -1135,7 +1104,7 @@
       if (state.setupAck || state.guideDone.sOn) { startMode(); return; }
       modal(`
         <h3>켜기 전에 확인</h3>
-        <p class="modal-text">이 버튼은 단축어 앱의 <b>‘${esc(shortcutName('on'))}’</b> 단축어를 실행해요. 설정 가이드를 아직 안 했다면 눌러도 아무 변화가 없어요.</p>
+        <p class="modal-text">이 버튼은 단축어 앱의 <b>‘${esc(mainShortcut())}’</b> 단축어를 실행해요. 설정 가이드를 아직 안 했다면 눌러도 아무 변화가 없어요.</p>
         <button class="btn primary" data-action="openGuide">설정 가이드 보기</button>
         <button class="btn" data-action="ackAndOn">이미 했어요, 켜기</button>`);
     },
@@ -1350,6 +1319,20 @@
       catch (e) { toast('복사가 안 됐어요. 글자를 길게 눌러 복사해 주세요'); }
     },
     openShortcutsApp() { window.location.href = 'shortcuts://'; },
+    openTest() { go('test'); },
+    testOpen(el) {
+      const t = TEST_ITEMS.find(x => x.id === el.dataset.id);
+      if (!t) return;
+      window.location.href = t.run ? shortcutUrl(mainShortcut(), t.run) : t.url;
+    },
+    testMark(el) {
+      state.linkTest = Object.assign({}, state.linkTest, { [el.dataset.id]: el.dataset.v });
+      save(); render();
+    },
+    async testCopy() {
+      try { await navigator.clipboard.writeText(testSummary()); toast('결과를 복사했어요. 채팅에 붙여넣어 주세요'); }
+      catch (e) { toast('복사가 안 됐어요'); }
+    },
     async copyBackup() {
       const t = q('#bk');
       try { await navigator.clipboard.writeText(t.value); toast('복사했어요'); } catch (e) { t.focus(); t.select(); toast('글자를 길게 눌러 복사해 주세요'); }
@@ -1423,8 +1406,7 @@
     quotes(el) { state.settings.quotes = el.value.split('\n'); saveSoon(); },
     ddayLabel(el) { state.settings.dday.label = el.value; saveSoon(); },
     ddayDate(el) { state.settings.dday.date = el.value; saveSoon(); },
-    shortcutOn(el) { state.settings.shortcutOn = el.value; saveSoon(); },
-    shortcutOff(el) { state.settings.shortcutOff = el.value; saveSoon(); },
+    shortcutMain(el) { state.settings.shortcutMain = el.value; saveSoon(); },
   };
 
   document.addEventListener('click', e => {
@@ -1443,7 +1425,7 @@
   });
 
   /* ---------- 화면 전환·그리기 ---------- */
-  const VIEWS = { home: viewHome, gate: viewGate, timer: viewTimer, settings: viewSettings, guide: viewGuide };
+  const VIEWS = { home: viewHome, gate: viewGate, timer: viewTimer, settings: viewSettings, guide: viewGuide, test: viewTest };
   const root = document.getElementById('app');
   let view = 'home';
   let renderedDay = dayKey();
