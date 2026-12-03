@@ -5,7 +5,7 @@
  * 미니멀 모드 켜기/끄기는 iOS 단축어(집중 모드 + 자동화)를 실행해서 이뤄져요.
  */
 (() => {
-  const VERSION = '1.10.0';
+  const VERSION = '1.10.1';
   const KEY = 'minimal.v1';
   const DAY = 86400000;
   const MIN = 60000;
@@ -223,9 +223,7 @@
     st.modeLog = st.modeLog.filter(x => x.e > cutoff);
     st.studyLog = st.studyLog.filter(x => x.e > cutoff);
     for (const k of Object.keys(st.counters)) if (new Date(k + 'T00:00:00').getTime() < cutoff) delete st.counters[k];
-    const keepDays = Date.now() - 731 * DAY; // 달력용 날짜별 기록은 2년 보관
-    for (const k of Object.keys(st.ypLog)) if (new Date(k + 'T00:00:00').getTime() < keepDays) delete st.ypLog[k];
-    for (const k of Object.keys(st.studyDays)) if (new Date(k + 'T00:00:00').getTime() < keepDays) delete st.studyDays[k];
+    // 달력용 날짜별 기록(ypLog, studyDays)은 지우지 않아요. 하루 20바이트쯤이라 10년을 모아도 100KB도 안 돼요.
     return st;
   }
 
@@ -565,7 +563,9 @@
     let total = 0, studied = 0;
     for (const x of days) { const v = x.t + x.yp; total += v; if (v >= MIN) studied++; }
     const lead = new Date(m0).getDay();
-    const oldest = monthStart(now - 730 * DAY);
+    const keys = [...Object.keys(state.studyDays), ...Object.keys(state.ypLog)].sort();
+    const first = Math.min(keys.length ? new Date(keys[0] + 'T00:00:00').getTime() : now, ...state.studyLog.map(x => x.s));
+    const oldest = monthStart(first); // 기록이 있는 가장 오래된 달까지 넘겨 볼 수 있어요
     return `
       <div class="cal">
         <div class="cal-head">
