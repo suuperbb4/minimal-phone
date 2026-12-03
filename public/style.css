@@ -276,6 +276,11 @@ b { font-weight: 650; }
 .copy { font: inherit; font-size: 12px; margin-left: 6px; padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--fg); vertical-align: 1px; cursor: pointer; }
 .copy:active { background: var(--line); }
 .tip { margin: 4px 0 10px; font-size: 14px; line-height: 1.7; }
+a.btn { text-decoration: none; color: inherit; }
+a.btn.primary { color: var(--bg); }
+.manual { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.manual summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+.sc-list li { margin: 6px 0; }
 
 /* 열품타 기록 */
 .yp-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }

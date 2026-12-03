@@ -5,7 +5,7 @@
  * 미니멀 모드 켜기/끄기는 iOS 단축어(집중 모드 + 자동화)를 실행해서 이뤄져요.
  */
 (() => {
-  const VERSION = '1.2.0';
+  const VERSION = '1.3.0';
   const KEY = 'minimal.v1';
   const DAY = 86400000;
   const MIN = 60000;
@@ -242,6 +242,9 @@
   }
   const todayCount = key => (state.counters[dayKey()] || {})[key] || 0;
 
+  // 설정 가이드에서 '추가' 버튼으로 받는 단축어 파일(public/shortcuts/, tools/make_shortcuts.py로 만들어요)
+  const SHORTCUT_FILES = ['미니멀 켜기', '미니멀 끄기', '전화', '카메라', '알람', '계산기', '지도', '음악'];
+  const shortcutFileUrl = name => './shortcuts/' + encodeURIComponent(name) + '.shortcut';
   function shortcutName(which) {
     const s = state.settings;
     const v = (which === 'on' ? s.shortcutOn : s.shortcutOff) || '';
@@ -773,6 +776,17 @@
     const cp = t => `<code>${t}</code><button type="button" class="copy" data-action="copyText" data-text="${t}" aria-label="${t} 복사">복사</button>`;
     const find = w => `<p class="tip"><b>바로 가기</b> 설정 앱 첫 화면을 아래로 살짝 당기면 나오는 검색창에 ${cp(w)} 붙여넣기</p>`;
     const scBtn = '<p class="tip"><button type="button" class="btn sm" data-action="openShortcutsApp">단축어 앱 열기</button></p>';
+    // 서명된 단축어 파일 받기 버튼. 이름을 바꿨으면 추가한 뒤 단축어 이름도 똑같이 바꿔야 해요.
+    const addSc = (file, label) => `<a class="btn primary sm" href="${shortcutFileUrl(file)}" target="_blank" rel="noopener">‘${esc(label || file)}’ 추가</a>`;
+    const addHow = (file, name, focus) => `
+        <p class="tip">${addSc(file)}</p>
+        <ol>
+          <li>버튼을 누르면 단축어 앱이 열려요. 아래로 내려 <b>단축어 추가</b></li>
+          ${focus ? '<li>“집중 모드를 골라 주세요”가 나오면 <b>미니멀</b> 선택</li>' : ''}
+          ${name !== file ? `<li>추가한 단축어 이름을 ${cp(name)}(으)로 바꾸기 (설정에서 이름을 바꿔서 그래요)</li>` : ''}
+        </ol>
+        <p class="note">추가 화면이 안 뜨거나 ‘신뢰하지 않는 단축어’라고 나오면 아래 <b>직접 만들기</b>를 따라 해요. 같은 이름의 단축어가 이미 있으면 먼저 지워 주세요(이름 뒤에 2가 붙으면 안 돼요).</p>`;
+    const manual = inner => `<details class="manual"><summary>직접 만들기</summary>${inner}</details>`;
     const fileSetting = `<b>저장할 위치 묻기</b> 끄기 · 경로 ${cp('minimal.txt')} · <b>덮어쓰기</b> 켜기`;
     return [
       {
@@ -817,25 +831,27 @@
       },
       {
         id: 'sOn', title: `단축어 ① ‘${on}’`, time: '1분', body: `
-        ${scBtn}
+        ${addHow('미니멀 켜기', shortcutName('on'), true)}
+        ${manual(`${scBtn}
         <ol>
           <li><b>단축어</b> 앱 → 아래 <b>단축어</b> 탭 → 오른쪽 위 <b>+</b></li>
           <li>검색창에 ${cp('집중')} → <b>집중 모드 설정</b> 추가</li>
           <li>파란 글씨를 눌러 <b>미니멀 · 켬 · 끌 때까지</b>로 맞추기</li>
           <li>맨 위 이름을 ${cp(on)}(으)로 바꾸고 <b>완료</b></li>
-        </ol>
+        </ol>`)}
         <p class="note">이름은 이 웹앱 설정의 ‘단축어 이름’과 띄어쓰기까지 똑같아야 해요.</p>`,
       },
       {
-        id: 'sOff', title: `단축어 ② ‘${off}’`, time: '2분', body: `
-        ${scBtn}
+        id: 'sOff', title: `단축어 ② ‘${off}’`, time: '1분', body: `
+        ${addHow('미니멀 끄기', shortcutName('off'), true)}
+        ${manual(`${scBtn}
         <p>새 단축어를 만들고 동작 3개를 이 순서로 넣어요.</p>
         <ol>
           <li><b>텍스트</b> → 내용 ${cp('해제')}</li>
           <li><b>파일 저장</b> → ${fileSetting}</li>
           <li><b>집중 모드 설정</b> → <b>미니멀 · 끔</b></li>
         </ol>
-        <p>이름: ${cp(off)}</p>
+        <p>이름: ${cp(off)}</p>`)}
         <p class="note">‘해제’는 “관문을 통과해서 끈 것”이라는 표시예요. 자동화 ②가 이걸 확인해요.</p>`,
       },
       {
@@ -887,14 +903,16 @@
         id: 'apps', title: '앱 열기 단축어 만들기', time: '앱당 30초', body: `
         ${scBtn}
         <p>홈 목록에서 ‘단축어’로 여는 앱은, 이름이 똑같은 단축어가 하나씩 필요해요.</p>
-        <ol>
-          <li>단축어 앱 → <b>+</b> → <b>앱 열기</b> → 열 앱 고르기</li>
-          <li>이름을 아래와 똑같이 저장</li>
-        </ol>
         ${scApps.length
-          ? `<ul>${scApps.map(a => `<li>${cp(esc(a.value.trim() || a.name))} → ${esc(a.name)} 앱 열기</li>`).join('')}</ul>`
+          ? `<ul class="sc-list">${scApps.map(a => {
+              const n = a.value.trim() || a.name;
+              return SHORTCUT_FILES.includes(n)
+                ? `<li>${addSc(n)} <span class="note">누르고 <b>단축어 추가</b></span></li>`
+                : `<li>${cp(esc(n))} → ${esc(a.name)} 앱 열기 <span class="note">(직접 만들기)</span></li>`;
+            }).join('')}</ul>`
           : '<p class="note">지금 목록에는 단축어가 필요한 앱이 없어요.</p>'}
-        <p class="note">전화는 ‘전화’ 앱을, 음악은 평소 쓰는 음악 앱(멜론, 유튜브 뮤직 등)을 고르면 돼요.</p>`,
+        <p><b>직접 만들기</b>: 단축어 앱 → <b>+</b> → <b>앱 열기</b> → 열 앱 고르기 → 이름을 위와 똑같이 저장</p>
+        <p class="note">‘음악’은 Apple Music으로 열려요. 멜론·유튜브 뮤직을 쓰면 추가한 단축어를 열어 앱만 바꿔 주세요. 열품타처럼 버튼이 없는 앱은 직접 만들어요.</p>`,
       },
       {
         id: 'test', title: '테스트', time: '2분', body: `

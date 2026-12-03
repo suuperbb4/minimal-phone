@@ -23,6 +23,7 @@ TYPES = {
     ".png": "image/png",
     ".json": "application/json",
     ".svg": "image/svg+xml",
+    ".shortcut": "application/octet-stream",
 }
 
 WORKER = r"""const FILES = __FILES__;
