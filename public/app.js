@@ -5,7 +5,7 @@
  * 미니멀 모드 켜기/끄기는 iOS 단축어(집중 모드 + 자동화)를 실행해서 이뤄져요.
  */
 (() => {
-  const VERSION = '1.4.3';
+  const VERSION = '1.4.4';
   const KEY = 'minimal.v1';
   const DAY = 86400000;
   const MIN = 60000;
@@ -246,7 +246,7 @@
   // 이 목록은 tools/make_shortcuts.py의 APPS와 같아야 해요.
   const MAIN_APPS = ['전화', '카메라', '알람', '계산기', '지도', '음악', '열품타'];
   // 단축어 추가 iCloud 링크 (Mac 단축어 앱 → 오른쪽 클릭 → 공유 → iCloud 링크 복사). 비어 있으면 '준비 중'.
-  const SHORTCUT_ICLOUD = 'https://www.icloud.com/shortcuts/51da02a02743470787b7bdf0f0765e6e';
+  const SHORTCUT_ICLOUD = 'https://www.icloud.com/shortcuts/dcb5c80c9ca74d26b0d7cd99a581ff7f';
   // iCloud 링크로 추가한 단축어 이름은 Mac에서 만들어서 자모가 분리된 NFD예요(글자 7개).
   // run-shortcut은 이름을 글자 그대로 비교하니까, 기본 이름은 NFD로 불러야 찾아요.
   const SHARED_NAME = '미니멀'.normalize('NFD');
