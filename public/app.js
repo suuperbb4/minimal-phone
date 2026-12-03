@@ -5,7 +5,7 @@
  * 미니멀 모드 켜기/끄기는 iOS 단축어(집중 모드 + 자동화)를 실행해서 이뤄져요.
  */
 (() => {
-  const VERSION = '1.5.5';
+  const VERSION = '1.5.6';
   const KEY = 'minimal.v1';
   const DAY = 86400000;
   const MIN = 60000;
@@ -779,14 +779,13 @@
     // 복사 버튼이 붙은 글자
     const cp = t => `<code>${t}</code><button type="button" class="copy" data-action="copyText" data-text="${t}" aria-label="${t} 복사">복사</button>`;
     // iOS 18.7: shortcuts://create-automation은 자동화가 아니라 '새 단축어' 화면을 열어요. 자동화 탭으로 바로 가는 주소는 아직 못 찾았어요.
-    const autoBtn = '<p class="tip"><button type="button" class="btn primary sm" data-action="openShortcutsApp">단축어 앱 열기</button></p>';
+    const autoBtn = '<p class="tip"><button type="button" class="btn primary sm" data-action="openAutomations">자동화 화면 열기</button></p>';
     // 설정 화면은 웹앱에서 바로 못 열어서(iOS 18) 단축어 '미니멀'을 거쳐 열어요. 단축어 추가 단계 다음부터 쓸 수 있어요.
     // iOS 18.7 확인: '설정'(첫 화면), '설정:색상필터'(디스플레이 및 텍스트 크기), '설정:집중모드2'(prefs:root=DO_NOT_DISTURB → 집중 모드 화면)는 돼요.
     // '설정:집중모드'(prefs:root=FOCUS)는 첫 화면까지만 가요.
     const setBtn = (cmd, label) => `<p class="tip"><button type="button" class="btn sm" data-action="runMain" data-cmd="${cmd}">${label}</button></p>`;
     const runMain = `아래 검색창에 ${cp('단축어 실행')} → <b>단축어 실행</b> 누르기 → 파란 글씨 <b>단축어</b>를 눌러 <b>${main}</b> 고르기`;
     // iOS 27.0.1에서 확인한 순서(2026-12-03): 자동화는 '새 단축어 + 자동화(언제 실행할지)'로 만들어요.
-    const autoStart = '단축어 앱 → <b>자동화</b> 화면 → 아래 <b>+</b> → 아래쪽 파란 <b>자동화</b> 버튼';
     const autoEnd = '<b>자동화</b> 켬, <b>알리기</b> 끔 (처음부터 그렇게 되어 있으면 그대로)';
     // 사진 가이드: 빨간 네모(hl)는 눌러야 할 곳. 위치는 사진 크기 대비 %.
     const shot = (n, alt, boxes) => `<figure class="shot"><img src="./guide/${n}.jpg" loading="lazy" alt="${alt}">${
@@ -831,7 +830,7 @@
         id: 'aBlock', title: '자동화 ① SNS 열면 홈으로 튕기기', time: '2분', body: `
         ${autoBtn}
         <ol>
-          <li>단축어 앱의 <b>자동화</b> 화면에서 아래 <b>+</b>
+          <li>위 버튼을 누르면 <b>자동화</b> 화면이 열려요 → 아래 <b>+</b>
             ${shot('auto-1', '자동화 화면 아래 + 버튼', [[41.2, 87.2, 17.3, 8.6]])}</li>
           <li>아래쪽 파란 <b>자동화</b> 버튼
             ${shot('auto-2', '새로운 단축어 화면의 자동화 버튼', [[6.2, 56.3, 24, 5.4]])}</li>
@@ -852,7 +851,7 @@
         id: 'aOff', title: '자동화 ② 몰래 끄면 다시 켜기 (선택)', time: '1분', body: `
         ${autoBtn}
         <ol>
-          <li>단축어 앱의 <b>자동화</b> 화면에서 아래 <b>+</b>
+          <li>위 버튼을 누르면 <b>자동화</b> 화면이 열려요 → 아래 <b>+</b>
             ${shot('auto-1', '자동화 화면 아래 + 버튼', [[41.2, 87.2, 17.3, 8.6]])}</li>
           <li>아래쪽 파란 <b>자동화</b> 버튼
             ${shot('auto-2', '새로운 단축어 화면의 자동화 버튼', [[6.2, 56.3, 24, 5.4]])}</li>
@@ -1361,7 +1360,8 @@
       try { await navigator.clipboard.writeText(t); toast(`‘${t}’ 복사했어요`); }
       catch (e) { toast('복사가 안 됐어요. 글자를 길게 눌러 복사해 주세요'); }
     },
-    openShortcutsApp() { window.location.href = 'shortcuts://'; },
+    // iOS 27.0.1에서 확인(2026-12-03): shortcuts://automations → 단축어 앱의 자동화 화면. (shortcuts://automation은 안 됨)
+    openAutomations() { window.location.href = 'shortcuts://automations'; },
     openTest() { go('test'); },
     runMain(el) { window.location.href = shortcutUrl(mainShortcut(), el.dataset.cmd || ''); },
     testOpen(el) {
