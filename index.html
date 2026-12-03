@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ko" data-theme="paper">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>미니멀</title>
+  <meta name="description" content="필요할 때만 아이폰을 미니멀폰으로 바꿔 주는 전환 버튼 웹앱">
+  <meta name="theme-color" content="#e8e6e0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="미니멀">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // 저장된 테마를 먼저 적용해서 첫 화면 깜빡임을 막아요.
+    try {
+      var saved = JSON.parse(localStorage.getItem('minimal.v1') || 'null');
+      if (saved && saved.settings && saved.settings.theme === 'black') document.documentElement.dataset.theme = 'black';
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <main id="app"></main>
+  <noscript><p style="padding:24px">이 앱은 JavaScript가 켜져 있어야 동작해요.</p></noscript>
+  <script src="app.js" defer></script>
+</body>
+</html>
