@@ -5,7 +5,7 @@
  * 미니멀 모드 켜기/끄기는 iOS 단축어(집중 모드 + 자동화)를 실행해서 이뤄져요.
  */
 (() => {
-  const VERSION = '1.4.0';
+  const VERSION = '1.4.1';
   const KEY = 'minimal.v1';
   const DAY = 86400000;
   const MIN = 60000;
@@ -137,7 +137,7 @@
       guideStarted: false, // 가이드를 한 번이라도 열었으면 홈에 '이어서 하기'를 보여 줘요
       guideResume: null, // 가이드를 보다가 나갔으면 {at, step}: 다시 열 때 그 자리로
       quoteShift: { day: '', n: 0 },
-      linkTest: {}, // 연결 테스트 결과 {항목 id: 'ok' | 'no'}
+      linkTest2: {}, // 연결 테스트 결과 {항목 id: 'ok' | 'no'}
       lastOff: null,
       ypLog: {}, // 열품타 공부 시간(분): { 'YYYY-MM-DD': 분 }
       pinFail: { n: 0, until: 0 }, // 비밀번호를 여러 번 틀리면 잠깐 잠가요
@@ -773,7 +773,8 @@
     // 복사 버튼이 붙은 글자, 설정 검색 안내, 단축어 앱 열기 버튼
     const cp = t => `<code>${t}</code><button type="button" class="copy" data-action="copyText" data-text="${t}" aria-label="${t} 복사">복사</button>`;
     const find = w => `<p class="tip"><b>바로 가기</b> 설정 앱 첫 화면을 아래로 살짝 당기면 나오는 검색창에 ${cp(w)} 붙여넣기</p>`;
-    const scBtn = '<p class="tip"><button type="button" class="btn sm" data-action="openShortcutsApp">단축어 앱 열기</button></p>';
+    // iOS 18.7에서 확인: 웹앱에서 '새 자동화' 화면을 바로 열 수 있어요.
+    const autoBtn = '<p class="tip"><button type="button" class="btn primary sm" data-action="openNewAutomation">새 자동화 만들기 열기</button></p>';
     const runMain = `<b>단축어 실행</b> 동작 하나만 넣고, 실행할 단축어로 ${cp(main)} 고르기`;
     const auto = '→ <b>즉시 실행</b> 선택, <b>실행하면 알리기</b> 끄기 → 다음 → <b>새로운 빈 자동화</b>';
     return [
@@ -809,9 +810,9 @@
       },
       {
         id: 'aBlock', title: '자동화 ① SNS 열면 홈으로 튕기기', time: '2분', body: `
-        ${scBtn}
+        ${autoBtn}
         <ol>
-          <li>단축어 앱 → 아래 <b>자동화</b> 탭 → <b>+</b> → <b>앱</b></li>
+          <li>버튼을 누르면 새 자동화 화면이 열려요 → <b>앱</b></li>
           <li><b>선택</b>을 눌러 막을 앱을 전부 체크<br>
             <span class="note">인스타그램, 틱톡, 유튜브, X, 스레드, 크롬, 네이버, 웹툰 앱 등</span></li>
           <li><b>열릴 때</b>만 체크 ${auto}</li>
@@ -821,9 +822,9 @@
       },
       {
         id: 'aOff', title: '자동화 ② 몰래 끄면 다시 켜기 (선택)', time: '1분', body: `
-        ${scBtn}
+        ${autoBtn}
         <ol>
-          <li><b>자동화</b> 탭 → <b>+</b> → <b>집중 모드</b> → <b>독서</b> → <b>끌 때</b>만 체크 ${auto}</li>
+          <li>버튼을 누르면 새 자동화 화면이 열려요 → <b>집중 모드</b> → <b>독서</b> → <b>끌 때</b>만 체크 ${auto}</li>
           <li>${runMain}</li>
         </ol>
         <p class="note">제어 센터에서 몰래 꺼도 다시 켜져요. 끄는 길은 이 웹앱의 ${secs} 관문뿐이에요.</p>
@@ -851,34 +852,36 @@
   }
 
   /* ---------- 화면: 연결 테스트 (설정 바로 가기 주소가 이 아이폰에서 되는지 확인) ---------- */
+  // iOS 18.7 결과: 웹앱에서 App-prefs:/prefs: 주소는 '유효하지 않음'으로 막혀요. shortcuts://create-automation은 돼요.
+  // 그래서 설정 화면은 단축어 '미니멀'을 거쳐 열어 봐요(run: 단축어에 보내는 명령).
   const TEST_ITEMS = [
-    { id: 'on', group: '단축어', label: '미니멀 켜기', expect: '독서 집중 모드 + 흑백 + 홈 화면', run: '켜기' },
-    { id: 'off', group: '단축어', label: '미니멀 끄기', expect: '집중 모드 꺼짐 + 컬러', run: '끄기' },
-    { id: 'phone', group: '단축어', label: '전화 열기', expect: '전화 앱', run: '전화' },
-    { id: 'ypt', group: '단축어', label: '열품타 열기', expect: '열품타 앱', run: '열품타' },
-    { id: 'cf1', group: '설정 바로 가기', label: '색상 필터', expect: '디스플레이 및 텍스트 크기 화면', url: 'App-prefs:ACCESSIBILITY&path=DISPLAY_AND_TEXT' },
-    { id: 'cf2', group: '설정 바로 가기', label: '손쉬운 사용', expect: '손쉬운 사용 화면', url: 'App-prefs:ACCESSIBILITY' },
-    { id: 'fo1', group: '설정 바로 가기', label: '집중 모드', expect: '집중 모드 화면', url: 'App-prefs:FOCUS' },
-    { id: 'fo2', group: '설정 바로 가기', label: '집중 모드 (예전 이름)', expect: '집중 모드 화면', url: 'App-prefs:DO_NOT_DISTURB' },
-    { id: 'root', group: '설정 바로 가기', label: '설정 첫 화면', expect: '설정 앱', url: 'App-prefs:' },
-    { id: 'p1', group: '설정 바로 가기', label: '색상 필터 (다른 방식)', expect: '디스플레이 및 텍스트 크기 화면', url: 'prefs:root=ACCESSIBILITY&path=DISPLAY_AND_TEXT' },
-    { id: 'sc1', group: '단축어 앱 바로 가기', label: '미니멀 단축어 보기', expect: '미니멀 단축어 편집 화면', url: 'shortcuts://open-shortcut?name=' + encodeURIComponent('미니멀') },
-    { id: 'sc2', group: '단축어 앱 바로 가기', label: '새 자동화', expect: '자동화 만들기 화면', url: 'shortcuts://create-automation' },
+    { id: 'add', group: '1. 단축어 추가', label: '‘미니멀’ 단축어 추가', expect: '단축어 앱의 단축어 추가 화면', url: () => SHORTCUT_ICLOUD },
+    { id: 'on', group: '2. 단축어', label: '미니멀 켜기', expect: '독서 집중 모드 + 흑백 + 홈 화면', run: '켜기' },
+    { id: 'off', group: '2. 단축어', label: '미니멀 끄기', expect: '집중 모드 꺼짐 + 컬러', run: '끄기' },
+    { id: 'phone', group: '2. 단축어', label: '전화 열기', expect: '전화 앱', run: '전화' },
+    { id: 'ypt', group: '2. 단축어', label: '열품타 열기', expect: '열품타 앱', run: '열품타' },
+    { id: 'set', group: '3. 단축어로 설정 열기', label: '설정 첫 화면', expect: '설정 앱', run: '설정' },
+    { id: 'cf1', group: '3. 단축어로 설정 열기', label: '색상 필터', expect: '디스플레이 및 텍스트 크기 화면', run: '설정:색상필터' },
+    { id: 'cf2', group: '3. 단축어로 설정 열기', label: '색상 필터 (다른 방식)', expect: '디스플레이 및 텍스트 크기 화면', run: '설정:색상필터2' },
+    { id: 'ax', group: '3. 단축어로 설정 열기', label: '손쉬운 사용', expect: '손쉬운 사용 화면', run: '설정:손쉬운사용' },
+    { id: 'fo1', group: '3. 단축어로 설정 열기', label: '집중 모드', expect: '집중 모드 화면', run: '설정:집중모드' },
+    { id: 'fo2', group: '3. 단축어로 설정 열기', label: '집중 모드 (예전 이름)', expect: '집중 모드 화면', run: '설정:집중모드2' },
+    { id: 'sc1', group: '4. 단축어 앱 바로 가기', label: '미니멀 단축어 보기', expect: '미니멀 단축어 편집 화면', url: () => 'shortcuts://open-shortcut?name=' + encodeURIComponent(mainShortcut()) },
   ];
   function iosVersion() { const m = navigator.userAgent.match(/OS (\d+)[_.](\d+)/); return m ? `${m[1]}.${m[2]}` : '알 수 없음'; }
   function testSummary() {
-    const r = state.linkTest || {};
+    const r = state.linkTest2 || {};
     return [`iOS ${iosVersion()} · ${isStandalone() ? '홈 화면 앱' : 'Safari'}`,
       ...TEST_ITEMS.map(t => `${t.label}: ${r[t.id] === 'ok' ? '됨' : r[t.id] === 'no' ? '안 됨' : '안 해 봄'}`)].join('\n');
   }
   function viewTest() {
-    const r = state.linkTest || {};
+    const r = state.linkTest2 || {};
     let group = '';
     return `
     <section class="view guide">
       <div class="topbar"><button class="back" data-action="settings">‹ 설정</button></div>
       <h1 class="title">연결 테스트</h1>
-      <p class="lead">버튼을 하나씩 눌러 보고, 돌아와서 <b>됨</b> 또는 <b>안 됨</b>을 눌러 주세요. 다 했으면 맨 아래 <b>결과 복사</b>.</p>
+      <p class="lead">위에서부터 차례로 눌러 보고, 돌아와서 <b>됨</b> 또는 <b>안 됨</b>을 눌러 주세요. 다 했으면 맨 아래 <b>결과 복사</b>.</p>
       ${TEST_ITEMS.map(t => {
         const head = t.group !== group ? `<h2 class="test-group">${(group = t.group)}</h2>` : '';
         return `${head}
@@ -1320,13 +1323,16 @@
     },
     openShortcutsApp() { window.location.href = 'shortcuts://'; },
     openTest() { go('test'); },
+    openNewAutomation() { window.location.href = 'shortcuts://create-automation'; },
     testOpen(el) {
       const t = TEST_ITEMS.find(x => x.id === el.dataset.id);
       if (!t) return;
-      window.location.href = t.run ? shortcutUrl(mainShortcut(), t.run) : t.url;
+      const url = t.run ? shortcutUrl(mainShortcut(), t.run) : t.url();
+      if (!url) { toast('아직 준비 중이에요'); return; }
+      window.location.href = url;
     },
     testMark(el) {
-      state.linkTest = Object.assign({}, state.linkTest, { [el.dataset.id]: el.dataset.v });
+      state.linkTest2 = Object.assign({}, state.linkTest2, { [el.dataset.id]: el.dataset.v });
       save(); render();
     },
     async testCopy() {

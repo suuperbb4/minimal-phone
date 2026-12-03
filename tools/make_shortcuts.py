@@ -9,6 +9,7 @@ Mac에서만 돼요(shortcuts 명령, iCloud 로그인 필요).
   켜기   → minimal.txt에 '켜짐' → 색상 필터 켬 → 집중 모드 켬(끌 때까지) → 홈 화면
   끄기   → minimal.txt에 '꺼짐' → 색상 필터 끔 → 집중 모드 끔
   앱 이름(APPS) → 그 앱 열기
+  설정 / 설정:<이름>(SETTINGS) → 설정 앱(또는 그 안의 화면) 열기. iOS 18은 웹앱에서 설정 주소를 막아서 단축어를 거쳐요.
   (입력 없음) → 자동화가 부를 때. minimal.txt가 '켜짐'이면 집중 모드·색상 필터 다시 켜고 홈 화면으로.
      · 자동화 '앱이 열릴 때'(SNS 튕기기)와 '집중 모드를 끌 때'(몰래 끄기 방지)가 둘 다 이걸 써요.
 APPS를 바꾸면 public/app.js의 MAIN_APPS도 같이 바꿔요.
@@ -36,6 +37,16 @@ APPS = [
     ('지도', 'com.apple.Maps', '지도', '0000000000'),
     ('음악', 'com.apple.Music', '음악', '0000000000'),
     ('열품타', 'com.pallo.passionTimerScoped', '열품타', None),
+]
+
+# 설정 화면 바로 가기 (웹앱이 보내는 이름, 열 주소). '설정'은 설정 앱 첫 화면(앱 열기)이라 항상 돼요.
+# 아래 주소는 iOS 버전마다 되는지가 달라요. 설정 → 연결 테스트로 확인하고 되는 것만 가이드에 써요.
+SETTINGS = [
+    ('설정:색상필터', 'prefs:root=ACCESSIBILITY&path=DISPLAY_AND_TEXT'),
+    ('설정:색상필터2', 'App-prefs:ACCESSIBILITY&path=DISPLAY_AND_TEXT'),
+    ('설정:손쉬운사용', 'prefs:root=ACCESSIBILITY'),
+    ('설정:집중모드', 'prefs:root=FOCUS'),
+    ('설정:집중모드2', 'prefs:root=DO_NOT_DISTURB'),
 ]
 
 
@@ -107,12 +118,19 @@ def open_app(bundle, name, team):
     return act('is.workflow.actions.openapp', WFAppIdentifier=bundle, WFSelectedApp=app)
 
 
+def open_url(url):
+    return act('is.workflow.actions.openurl', WFInput=url)
+
+
 def build_actions():
     a = []
     a += if_block(SHORTCUT_INPUT, 4, [*save_state('켜짐'), color_filter(True), focus(True), home()], '켜기')
     a += if_block(SHORTCUT_INPUT, 4, [*save_state('꺼짐'), color_filter(False), focus(False)], '끄기')
     for key, bundle, name, team in APPS:
         a += if_block(SHORTCUT_INPUT, 4, [open_app(bundle, name, team)], key)
+    a += if_block(SHORTCUT_INPUT, 4, [open_app('com.apple.Preferences', '설정', '0000000000')], '설정')
+    for key, url in SETTINGS:
+        a += if_block(SHORTCUT_INPUT, 4, [open_url(url)], key)
     # 입력 없음: 자동화가 부른 경우
     get_file = act('is.workflow.actions.documentpicker.open', WFGetFilePath=STATE_FILE,
                    WFShowFilePicker=False, WFFileErrorIfNotFound=False)
