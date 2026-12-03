@@ -2,7 +2,7 @@
 
 버튼 하나로 아이폰을 **미니멀폰 모드**로 바꾸는 웹앱이에요. 공부나 일에 집중해야 할 때 켜 두세요.
 
-**주소: https://suuperbb4.github.io/minimal-phone/** (아이폰 Safari로 열기)
+**주소: https://minimal-phone.pages.dev/** (아이폰 Safari로 열기)
 
 - 홈 화면에는 큰 시계, 오늘의 명언, 꼭 필요한 앱 목록(전화·문자·카카오톡 등)만 보여요.
 - 미니멀 모드에서는 화면이 흑백이 되고 알림이 줄어요. SNS·유튜브·웹서핑 앱을 열면 바로 홈으로 돌아가요.
@@ -35,6 +35,6 @@
 ## 개발 메모
 
 - 앱 파일은 `public/` 폴더에 있고, 빌드 과정 없이 그대로 배포해요.
-- Cloudflare Pages가 `main` 브랜치를 자동으로 배포해요(빌드 명령 없음, 출력 폴더 `public`).
+- 배포는 Cloudflare Pages(`minimal-phone` 프로젝트)예요. `bash tools/deploy_cloudflare.sh`가 `public/`을 `_worker.js` 하나로 묶어 API로 올려요. GitHub에 푸시한다고 자동 배포되지는 않아요.
 - 파일을 고쳤다면 `public/sw.js`의 `CACHE` 버전을 올려야 아이폰에 새 버전이 받아져요.
 - 아이콘은 `python3 tools/make_icons.py`(Pillow 필요)로 다시 만들 수 있어요.
