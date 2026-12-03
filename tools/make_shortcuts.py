@@ -123,14 +123,21 @@ def open_url(url):
 
 
 def build_actions():
-    a = []
-    a += if_block(SHORTCUT_INPUT, 4, [*save_state('켜짐'), color_filter(True), focus(True), home()], '켜기')
-    a += if_block(SHORTCUT_INPUT, 4, [*save_state('꺼짐'), color_filter(False), focus(False)], '끄기')
+    # iOS 18은 '단축어 입력'을 바로 비교하면 '값이 있음/없음'만 허용해요(‘다음과 같음’ 칸이 빈칸이 됨).
+    # 그래서 맨 앞에서 텍스트 동작에 단축어 입력을 넣고, 그 텍스트로 비교해요.
+    cmd = act('is.workflow.actions.gettext', WFTextActionText={
+        'Value': {'string': '￼', 'attachmentsByRange': {'{0, 1}': SHORTCUT_INPUT}},
+        'WFSerializationType': 'WFTextTokenString',
+    })
+    c = out_ref(cmd, '텍스트')
+    a = [cmd]
+    a += if_block(c, 4, [*save_state('켜짐'), color_filter(True), focus(True), home()], '켜기')
+    a += if_block(c, 4, [*save_state('꺼짐'), color_filter(False), focus(False)], '끄기')
     for key, bundle, name, team in APPS:
-        a += if_block(SHORTCUT_INPUT, 4, [open_app(bundle, name, team)], key)
-    a += if_block(SHORTCUT_INPUT, 4, [open_app('com.apple.Preferences', '설정', '0000000000')], '설정')
+        a += if_block(c, 4, [open_app(bundle, name, team)], key)
+    a += if_block(c, 4, [open_app('com.apple.Preferences', '설정', '0000000000')], '설정')
     for key, url in SETTINGS:
-        a += if_block(SHORTCUT_INPUT, 4, [open_url(url)], key)
+        a += if_block(c, 4, [open_url(url)], key)
     # 입력 없음: 자동화가 부른 경우
     get_file = act('is.workflow.actions.documentpicker.open', WFGetFilePath=STATE_FILE,
                    WFShowFilePicker=False, WFFileErrorIfNotFound=False)
