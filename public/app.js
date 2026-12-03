@@ -865,7 +865,7 @@
   }
 
   /* ---------- 화면: 연결 테스트 (설정 바로 가기 주소가 이 아이폰에서 되는지 확인) ---------- */
-  // iOS 18.7 결과: 웹앱에서 App-prefs:/prefs: 주소는 '유효하지 않음'으로 막혀요. shortcuts://create-automation은 돼요.
+  // iOS 18.7 결과: 웹앱에서 App-prefs:/prefs: 주소는 '유효하지 않음'으로 막혀요. shortcuts://create-automation은 '새 단축어' 화면이 열려요(자동화 아님).
   // 그래서 설정 화면은 단축어 '미니멀'을 거쳐 열어 봐요(run: 단축어에 보내는 명령).
   const TEST_ITEMS = [
     { id: 'add', group: '1. 단축어 추가', label: '‘미니멀’ 단축어 추가', expect: '단축어 앱의 단축어 추가 화면', url: () => SHORTCUT_ICLOUD },
