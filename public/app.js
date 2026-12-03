@@ -5,7 +5,7 @@
  * 미니멀 모드 켜기/끄기는 iOS 단축어(집중 모드 + 자동화)를 실행해서 이뤄져요.
  */
 (() => {
-  const VERSION = '1.7.3';
+  const VERSION = '1.8.0';
   const KEY = 'minimal.v1';
   const DAY = 86400000;
   const MIN = 60000;
@@ -345,10 +345,38 @@
       </header>
       ${quote ? `<button class="quote" data-action="nextQuote" aria-label="다음 명언 보기">${esc(quote)}</button>` : ''}
       <nav class="apps" aria-label="앱">
-        ${s.apps.map(appRow).join('') || '<p class="empty">설정에서 앱을 추가해 주세요.</p>'}
+        ${s.apps.length ? `<div class="pager"><div class="page">${s.apps.map(appRow).join('')}</div></div><div class="dots" aria-hidden="true"></div>` : '<p class="empty">설정에서 앱을 추가해 주세요.</p>'}
       </nav>
       ${modeBar()}
     </section>`;
+  }
+
+  // 홈 화면은 위아래로 스크롤되지 않게 화면 높이에 딱 맞춰요.
+  // 앱이 남는 자리보다 많으면 여러 페이지로 나눠서 좌우로 넘겨요(아이폰 홈 화면처럼).
+  let appPage = 0;
+  function layoutApps() {
+    const nav = q('.apps'), pager = nav && nav.querySelector('.pager');
+    if (!pager) return;
+    const apps = state.settings.apps;
+    const first = pager.querySelector('.app-row');
+    const rowH = (first && first.offsetHeight) || 54;
+    const dotsH = 22;
+    let per = Math.max(1, Math.floor(nav.clientHeight / rowH));
+    if (apps.length > per) per = Math.max(1, Math.floor((nav.clientHeight - dotsH) / rowH));
+    const pages = [];
+    for (let i = 0; i < apps.length; i += per) pages.push(apps.slice(i, i + per));
+    pager.innerHTML = pages.map(p => `<div class="page">${p.map(appRow).join('')}</div>`).join('');
+    const dots = nav.querySelector('.dots');
+    nav.classList.toggle('multi', pages.length > 1);
+    dots.innerHTML = pages.length > 1 ? pages.map(() => '<i></i>').join('') : '';
+    appPage = Math.min(appPage, pages.length - 1);
+    pager.scrollLeft = appPage * pager.clientWidth;
+    const mark = () => {
+      appPage = Math.round(pager.scrollLeft / Math.max(1, pager.clientWidth));
+      dots.querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i === appPage));
+    };
+    mark();
+    pager.addEventListener('scroll', mark, { passive: true });
   }
 
   function appRow(a) {
@@ -1674,6 +1702,11 @@
   /* ---------- 화면 전환·그리기 ---------- */
   const VIEWS = { home: viewHome, gate: viewGate, timer: viewTimer, settings: viewSettings, guide: viewGuide, test: viewTest };
   const root = document.getElementById('app');
+  let resizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => { if (document.documentElement.classList.contains('noscroll')) layoutApps(); }, 150);
+  });
   let view = 'home';
   let renderedDay = dayKey();
 
@@ -1691,7 +1724,11 @@
     applyTheme();
     root.innerHTML = (VIEWS[view] || viewHome)();
     renderedDay = dayKey();
-    window.scrollTo(0, y);
+    // 처음 안내 카드나 Safari 배너가 떠 있을 때는 자리가 모자라서 예전처럼 스크롤되게 둬요.
+    const home = (!VIEWS[view] || view === 'home') && !root.querySelector('.home > .card, .home > .banner');
+    document.documentElement.classList.toggle('noscroll', home);
+    if (home) layoutApps();
+    window.scrollTo(0, home ? 0 : y);
   }
 
   function go(v) {
