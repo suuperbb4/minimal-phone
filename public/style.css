@@ -1,12 +1,16 @@
-/* 미니멀 — 페이퍼(전자잉크 느낌) / 블랙 테마 */
+/* 미니멀 — 페이퍼(전자책 느낌) / 블랙 테마 */
+/* 글꼴: 고운바탕(SIL OFL 1.1, fonts/OFL.txt). 자주 쓰는 한글 2350자만 넣었어요(tools/make_font.py). */
+@font-face { font-family: "Minimal Book"; src: url("fonts/gowun-batang-400.woff2") format("woff2"); font-weight: 100 500; font-display: swap; }
+@font-face { font-family: "Minimal Book"; src: url("fonts/gowun-batang-700.woff2") format("woff2"); font-weight: 600 900; font-display: swap; }
 :root {
-  --bg: #e8e6e0;
-  --fg: #161616;
-  --muted: #64625d;
+  --bg: #ebe9e3;
+  --fg: #141414;
+  --muted: #5b5954;
   --faint: #99968e;
-  --line: #cbc8bf;
-  --card: #f0eee9;
+  --line: #b9b6ad;
+  --card: #f1efea;
   --danger: #8a1c1c;
+  --book: "Minimal Book", "Noto Serif KR", serif;
   --sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Noto Sans CJK KR", sans-serif;
   --serif: "AppleMyungjo", "Nanum Myeongjo", "Noto Serif KR", "Noto Serif CJK KR", serif;
   --mono: ui-monospace, "SF Mono", Menlo, monospace;
@@ -323,3 +327,24 @@ ol.steps { margin: 0; padding-left: 20px; }
 ol.steps li { margin: 6px 0; line-height: 1.5; }
 .lock-row { border-top: 1px solid var(--line); margin-top: 8px; }
 .step-body h4 { margin: 14px 0 4px; font-size: 16px; }
+
+/* ---------- 전자책 느낌 (v1.9.0) ---------- */
+/* 바탕체, 각진 모서리, 가는 검은 선, 움직임 없음 */
+body, button, input, textarea, select { font-family: var(--book); }
+* { transition: none !important; animation: none !important; }
+.clock { font-weight: 400; letter-spacing: -0.02em; }
+.date { letter-spacing: .08em; font-size: 16px; }
+.quote { font-family: var(--book); font-style: normal; }
+.app-row { font-size: 26px; border-bottom: 1px solid var(--line); padding: 10px 0; }
+.page .app-row:last-child { border-bottom: 0; }
+.btn, .btn.sm { border-radius: 4px; border-width: 1px; }
+.card, .banner, .sheet, input, textarea, select, code, .shot img { border-radius: 4px; }
+.sheet { border-radius: 8px 8px 0 0; border-top: 1px solid var(--fg); }
+.modebar { border-top: 1px solid var(--fg); }
+.dots { gap: 0; font-size: 13px; color: var(--muted); letter-spacing: .1em; font-variant-numeric: tabular-nums; }
+.dots i { display: none; }
+.seg { border-radius: 4px; border-color: var(--fg); }
+.seg button + button { border-left-color: var(--fg); }
+.toast { border-radius: 4px; }
+.wk-bar { border-radius: 2px; }
+.yp-row .btn { width: auto; flex: none; }

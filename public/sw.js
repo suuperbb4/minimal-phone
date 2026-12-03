@@ -1,6 +1,6 @@
 // 오프라인에서도 바로 열리도록 앱 파일을 기기에 저장해 두는 서비스 워커.
 // 파일을 고치면 아래 CACHE 버전을 꼭 올려야 아이폰에 새 버전이 받아져요.
-const CACHE = 'minimal-v1.8.0';
+const CACHE = 'minimal-v1.9.0';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,8 @@ const ASSETS = [
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './fonts/gowun-batang-400.woff2',
+  './fonts/gowun-batang-700.woff2',
 ];
 
 self.addEventListener('install', event => {

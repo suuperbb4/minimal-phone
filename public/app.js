@@ -5,7 +5,7 @@
  * 미니멀 모드 켜기/끄기는 iOS 단축어(집중 모드 + 자동화)를 실행해서 이뤄져요.
  */
 (() => {
-  const VERSION = '1.8.0';
+  const VERSION = '1.9.0';
   const KEY = 'minimal.v1';
   const DAY = 86400000;
   const MIN = 60000;
@@ -38,6 +38,14 @@
     { name: '캘린더', kind: 'url', value: 'calshow://' },
     { name: '사진', kind: 'url', value: 'photos-redirect://' },
   ];
+  // 홈 '음악' 줄이 여는 앱. 기본은 애플 뮤직(단축어로 열기). 앱 주소(스킴)는 실제 아이폰에서 확인 전이에요.
+  const MUSIC_APPS = [
+    { id: 'apple', label: '애플 뮤직', josa: '이', kind: 'shortcut', value: '음악' },
+    { id: 'ytm', label: '유튜브 뮤직', josa: '이', kind: 'url', value: 'youtubemusic://' },
+    { id: 'spotify', label: '스포티파이', josa: '가', kind: 'url', value: 'spotify://' },
+  ];
+  const musicApp = () => state.settings.apps.find(a => a.name === '음악' || MUSIC_APPS.some(m => m.kind === a.kind && m.value === a.value && a.kind !== 'builtin'));
+  const musicChoice = () => { const a = musicApp(); const m = a && MUSIC_APPS.find(x => x.kind === a.kind && x.value === a.value); return m ? m.id : (a ? 'other' : 'none'); };
   const DEFAULT_APP_NAMES = ['전화', '문자', '카카오톡', '열품타', '공부 타이머', '음악'];
 
   // 단축어 '미니멀' 하나로 바로 여는 앱. tools/make_shortcuts.py의 APPS와 같아야 해요.
@@ -94,6 +102,7 @@
     return h ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
   }
   function fmtCountdown(ms) { const t = Math.max(0, Math.ceil(ms / 1000)); return `${pad(Math.floor(t / 60))}:${pad(t % 60)}`; }
+  function fmtHMS(ms) { const t = Math.floor(Math.max(0, ms) / 1000); return `${Math.floor(t / 3600)}:${pad(Math.floor(t / 60) % 60)}:${pad(t % 60)}`; }
   function fmtHM(ms) { const m = Math.floor(Math.max(0, ms) / MIN); return `${Math.floor(m / 60)}:${pad(m % 60)}`; }
   function fmtDur(ms) {
     const m = Math.floor(Math.max(0, ms) / MIN), h = Math.floor(m / 60);
@@ -305,7 +314,7 @@
     const ms = Date.now() - state.mode.since;
     return ms < MIN ? '방금 켬' : `${fmtDur(ms)}째`;
   }
-  function studyMetaText() { return (state.timer.running ? '● ' : '') + fmtHM(studyAll()); }
+  function studyMetaText() { return (state.timer.running ? '● ' : '') + fmtHMS(studyAll()); }
 
   /* ---------- 화면: 홈 ---------- */
   function viewHome() {
@@ -368,12 +377,12 @@
     pager.innerHTML = pages.map(p => `<div class="page">${p.map(appRow).join('')}</div>`).join('');
     const dots = nav.querySelector('.dots');
     nav.classList.toggle('multi', pages.length > 1);
-    dots.innerHTML = pages.length > 1 ? pages.map(() => '<i></i>').join('') : '';
     appPage = Math.min(appPage, pages.length - 1);
     pager.scrollLeft = appPage * pager.clientWidth;
+    // 전자책처럼 '1 / 3' 쪽 번호로 보여 줘요.
     const mark = () => {
       appPage = Math.round(pager.scrollLeft / Math.max(1, pager.clientWidth));
-      dots.querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i === appPage));
+      dots.textContent = pages.length > 1 ? `${appPage + 1} / ${pages.length}` : '';
     };
     mark();
     pager.addEventListener('scroll', mark, { passive: true });
@@ -391,7 +400,7 @@
       return `
     <footer class="modebar">
       <div class="sub">
-        <span>오늘 공부 <b data-bind="studyToday">${fmtHM(studyAll())}</b></span>
+        <span>오늘 공부 <b data-bind="studyToday">${fmtHMS(studyAll())}</b></span>
         <button class="text-btn" data-action="settings">설정</button>
       </div>
     </footer>`;
@@ -406,7 +415,7 @@
       </div>` : `
       <button class="btn primary" data-action="modeOn">미니멀 모드 켜기</button>`}
       <div class="sub">
-        <span>오늘 공부 <b data-bind="studyToday">${fmtHM(studyAll())}</b> · 참음 <b>${todayCount('resisted')}</b>회</span>
+        <span>오늘 공부 <b data-bind="studyToday">${fmtHMS(studyAll())}</b> · 참음 <b>${todayCount('resisted')}</b>회</span>
         <button class="text-btn" data-action="settings">설정</button>
       </div>
     </footer>`;
@@ -551,7 +560,7 @@
         </div>` : ''}
       </div>
       <div class="stat-row">
-        <div><span>오늘 공부</span><b data-bind="studyToday">${fmtHM(studyAll())}</b></div>
+        <div><span>오늘 공부</span><b data-bind="studyToday">${fmtHMS(studyAll())}</b></div>
         <div><span>최근 7일</span><b>${fmtHM(weekSum)}</b></div>
       </div>
       <div class="yp-row">
@@ -707,6 +716,17 @@
           ? `${MAIN_APPS.join('·')}은(는) 미니멀 단축어로 바로 열려요. 그 밖의 앱을 ‘단축어로 열기’로 넣으면, 단축어 앱에 같은 이름의 단축어를 직접 만들어야 해요.`
           : '‘단축어로 열기’는 아이폰에서만 돼요. 다른 폰에서는 앱 주소·전화·문자·웹사이트 방식으로 바꿔 주세요.'}</p>
       </section>
+
+      ${isIphone() ? `
+      <section class="section">
+        <h2>음악 앱</h2>
+        <div class="seg small" role="group" aria-label="음악 앱">
+          ${MUSIC_APPS.map(m => `<button data-action="musicSet" data-v="${m.id}" aria-pressed="${musicChoice() === m.id}">${m.label}</button>`).join('')}
+        </div>
+        <p class="note">홈의 <b>음악</b>을 누르면 여기서 고른 앱이 열려요. 기본은 애플 뮤직이에요.${musicChoice() === 'other' ? ' 지금은 직접 고친 앱이 열려요.' : ''}</p>
+        <p class="note"><b>유튜브 뮤직을 쓴다면:</b> 자동화 ①(SNS 튕기기)에 <b>YouTube</b>만 넣고 <b>YouTube Music</b>은 넣지 마세요. 둘은 다른 앱이라, 유튜브를 막아도 유튜브 뮤직은 열려요.</p>
+        <p class="note">목록에 없는 음악 앱(멜론, 지니 등)은 위 <b>홈 화면 앱 목록</b>에서 <b>음악</b>을 눌러 바꾸거나 <b>+ 앱 추가</b>로 넣어요.</p>
+      </section>` : ''}
 
       <section class="section">
         <h2>오늘의 명언</h2>
@@ -968,7 +988,7 @@
           <li>목록을 내려서 <b>앱</b>
             ${shot('auto-3', '언제 실행할지 목록의 앱', [[4.4, 27.3, 91.2, 7.8]])}</li>
           <li>흐린 파란 글씨 <b>앱</b>을 누르고, 검색으로 막을 앱을 찾아 누르기. 더 넣으려면 <b>+</b><br>
-            <span class="note">인스타그램, 유튜브, 틱톡, X, 스레드, 크롬, 네이버, 웹툰 앱 등</span><br>
+            <span class="note">인스타그램, 유튜브, 틱톡, X, 스레드, 크롬, 네이버, 웹툰 앱 등. 유튜브 뮤직으로 음악을 듣는다면 <b>YouTube Music</b>은 넣지 마세요.</span><br>
             <b>열릴 때</b> 그대로 · ${autoEnd}
             ${shot('auto-4', '흐린 앱 글씨', [[16, 20.9, 9.2, 4.6]])}</li>
           <li>${runMain}</li>
@@ -1022,6 +1042,7 @@
           <li>막은 앱을 열어 보기 → 바로 홈으로 튕기면 성공</li>
           <li>이 웹앱에서 <b>끄기</b> → ${secs} 관문 → 컬러로 돌아오면 성공</li>
         </ol>
+        <p class="note"><b>음악</b>은 기본으로 애플 뮤직이 열려요. 유튜브 뮤직이나 스포티파이를 쓰면 이 앱의 <b>설정 → 음악 앱</b>에서 바꿔요.</p>
         <p class="note">흑백이 아니라 다른 색으로 바뀌면: 아래 버튼 → <b>색상 필터</b> → <b>흑백</b> 고르기</p>
         ${setBtn('설정:색상필터', '색상 필터 화면 열기')}
         <p class="note">‘허용하겠습니까?’가 나오면 모두 <b>항상 허용</b>을 눌러 주세요.</p>
@@ -1047,6 +1068,8 @@
     { id: 'ga', group: '3. 단축어로 설정 열기', label: '사용법 유도 (단축어 새 버전부터)', expect: '사용법 유도 화면', run: '설정:사용법유도' },
     { id: 'fo1', group: '3. 단축어로 설정 열기', label: '집중 모드', expect: '집중 모드 화면', run: '설정:집중모드' },
     { id: 'fo2', group: '3. 단축어로 설정 열기', label: '집중 모드 (예전 이름)', expect: '집중 모드 화면', run: '설정:집중모드2' },
+    { id: 'ytm', group: '5. 음악 앱', label: '유튜브 뮤직 열기', expect: '유튜브 뮤직 앱 (설치돼 있을 때)', url: () => 'youtubemusic://' },
+    { id: 'spot', group: '5. 음악 앱', label: '스포티파이 열기', expect: '스포티파이 앱 (설치돼 있을 때)', url: () => 'spotify://' },
     { id: 'au1', group: '4. 단축어 앱 바로 가기', label: '자동화 탭 (후보 1)', expect: '단축어 앱의 자동화 탭', url: () => 'shortcuts://automations' },
     { id: 'au2', group: '4. 단축어 앱 바로 가기', label: '자동화 탭 (후보 2)', expect: '단축어 앱의 자동화 탭', url: () => 'shortcuts://automation' },
     { id: 'sc1', group: '4. 단축어 앱 바로 가기', label: '미니멀 단축어 보기', expect: '미니멀 단축어 편집 화면', url: () => 'shortcuts://open-shortcut?name=' + encodeURIComponent(mainShortcut()) },
@@ -1501,6 +1524,14 @@
       render();
     },
 
+    musicSet(el) {
+      const m = MUSIC_APPS.find(x => x.id === el.dataset.v);
+      if (!m) return;
+      const a = musicApp();
+      if (a) { a.kind = m.kind; a.value = m.value; a.name = '음악'; }
+      else state.settings.apps.push({ id: uid(), name: '음악', kind: m.kind, value: m.value });
+      save(); render(); toast(`음악을 누르면 ${m.label}${m.josa} 열려요`);
+    },
     editApp(el) { const a = findApp(el.dataset.id); if (a) openAppEditor(a, false); },
     addApp() {
       modal(`
@@ -1753,7 +1784,7 @@
     if (view === 'timer') {
       setText('timerDisplay', timerDisplayText());
       setText('timerLabel', timerLabel());
-      setText('studyToday', fmtHM(studyAll()));
+      setText('studyToday', fmtHMS(studyAll()));
       return;
     }
     if (view !== 'home') return;
@@ -1764,7 +1795,7 @@
     setHTML('clock', clockHTML());
     setText('date', dateText());
     setText('modeFor', modeForText());
-    setText('studyToday', fmtHM(studyAll()));
+    setText('studyToday', fmtHMS(studyAll()));
     setText('studyMeta', studyMetaText());
   }
   setInterval(tick, 200);
