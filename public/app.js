@@ -5,7 +5,7 @@
  * 미니멀 모드 켜기/끄기는 iOS 단축어(집중 모드 + 자동화)를 실행해서 이뤄져요.
  */
 (() => {
-  const VERSION = '1.1.1';
+  const VERSION = '1.2.0';
   const KEY = 'minimal.v1';
   const DAY = 86400000;
   const MIN = 60000;
@@ -125,6 +125,9 @@
         apps: DEFAULT_APP_NAMES.map(presetApp),
         pomoWork: 25,
         pomoBreak: 5,
+        device: null, // 'iphone' | 'other' | null(아직 안 고름 → 기기를 보고 짐작)
+        gateMode: 'wait', // 끄는 방법: 'wait'(기다리기) | 'pin'(보호자 비밀번호)
+        pin: null, // 보호자 비밀번호 {salt, hash, iter}: 비밀번호 자체는 저장하지 않아요
       },
       mode: { on: false, since: null },
       modeLog: [],
@@ -136,6 +139,8 @@
       guideResume: null, // 가이드를 보다가 나갔으면 {at, step}: 다시 열 때 그 자리로
       quoteShift: { day: '', n: 0 },
       lastOff: null,
+      ypLog: {}, // 열품타 공부 시간(분): { 'YYYY-MM-DD': 분 }
+      pinFail: { n: 0, until: 0 }, // 비밀번호를 여러 번 틀리면 잠깐 잠가요
     };
   }
 
@@ -173,11 +178,23 @@
     if (!isObj(st.timer)) st.timer = d.timer;
     if (st.timer.running && !st.timer.runStart) st.timer.running = false;
     if (!isObj(st.quoteShift)) st.quoteShift = d.quoteShift;
+    if (!['iphone', 'other'].includes(s.device)) s.device = null;
+    if (!['wait', 'pin'].includes(s.gateMode)) s.gateMode = 'wait';
+    if (!(isObj(s.pin) && typeof s.pin.salt === 'string' && typeof s.pin.hash === 'string')) s.pin = null;
+    if (s.gateMode === 'pin' && !s.pin) s.gateMode = 'wait';
+    if (!isObj(st.pinFail)) st.pinFail = d.pinFail;
+    if (!isObj(st.ypLog)) st.ypLog = {};
+    for (const k of Object.keys(st.ypLog)) {
+      const v = Math.round(+st.ypLog[k]);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !(v > 0)) delete st.ypLog[k];
+      else st.ypLog[k] = Math.min(v, 24 * 60);
+    }
     // 오래된 기록(62일 이전)은 정리
     const cutoff = Date.now() - 62 * DAY;
     st.modeLog = st.modeLog.filter(x => x.e > cutoff);
     st.studyLog = st.studyLog.filter(x => x.e > cutoff);
     for (const k of Object.keys(st.counters)) if (new Date(k + 'T00:00:00').getTime() < cutoff) delete st.counters[k];
+    for (const k of Object.keys(st.ypLog)) if (new Date(k + 'T00:00:00').getTime() < cutoff) delete st.ypLog[k];
     return st;
   }
 
@@ -210,6 +227,12 @@
     return ms;
   }
   function studyToday() { const now = Date.now(); return sumIn(state.studyLog, startOfDay(now), now, activeStudy(now)); }
+  const ypMs = (k = dayKey()) => (+state.ypLog[k] || 0) * MIN; // 열품타에서 옮겨 적은 시간
+  const studyAll = () => studyToday() + ypMs(); // 앱 타이머 + 열품타
+
+  // 아이폰인지: 사용자가 고른 값이 있으면 그걸, 없으면 기기를 보고 짐작해요.
+  const isIphone = () => (state.settings.device ? state.settings.device === 'iphone' : isIOS());
+  const pinOn = () => state.settings.gateMode === 'pin' && !!state.settings.pin;
   function bump(key) {
     const k = dayKey();
     const c = state.counters[k] || (state.counters[k] = { resisted: 0, unlocked: 0 });
@@ -270,7 +293,7 @@
     const ms = Date.now() - state.mode.since;
     return ms < MIN ? '방금 켬' : `${fmtDur(ms)}째`;
   }
-  function studyMetaText() { return (state.timer.running ? '● ' : '') + fmtHM(studyToday()); }
+  function studyMetaText() { return (state.timer.running ? '● ' : '') + fmtHM(studyAll()); }
 
   /* ---------- 화면: 홈 ---------- */
   function viewHome() {
@@ -281,14 +304,22 @@
     <section class="view home">
       ${isIOS() && !isStandalone() ? `
       <div class="banner">지금 Safari에서 열려 있어요. <b>공유 → 홈 화면에 추가</b>를 한 뒤, 홈 화면 아이콘으로 열어 주세요.</div>` : ''}
-      ${!state.onboarded ? `
+      ${!state.onboarded && !isIphone() ? `
+      <div class="card">
+        <p><b>아이폰이 아닌 것 같아요.</b><br>미니멀 모드 전환(단축어·집중 모드)은 아이폰에서만 돼요. 시계, 명언, 앱 목록, 공부 타이머는 그대로 쓸 수 있어요.</p>
+        <div class="row-btns">
+          <button class="btn primary sm" data-action="deviceOther">이대로 쓰기</button>
+          <button class="btn ghost sm" data-action="deviceIphone">아이폰이에요</button>
+        </div>
+      </div>` : !state.onboarded ? `
       <div class="card">
         <p><b>처음 오셨네요.</b><br>아이폰 설정을 한 번(15~20분) 해 두면, 이 화면의 버튼 하나로 아이폰이 미니멀폰이 돼요.</p>
         <div class="row-btns">
           <button class="btn primary sm" data-action="openGuide">설정 가이드 시작</button>
           <button class="btn ghost sm" data-action="dismissOnboard">나중에</button>
         </div>
-      </div>` : guideLeft() ? `
+        <button class="text-btn small" data-action="deviceOther">아이폰이 아니에요</button>
+      </div>` : guideLeft() && isIphone() ? `
       <div class="card">
         <p><b>설정을 이어서 해요.</b> ${guideProgress()} 완료</p>
         <div class="row-btns"><button class="btn primary sm" data-action="openGuide">설정 가이드 이어서 하기</button></div>
@@ -314,6 +345,15 @@
 
   function modeBar() {
     const on = state.mode.on;
+    if (!isIphone()) {
+      return `
+    <footer class="modebar">
+      <div class="sub">
+        <span>오늘 공부 <b data-bind="studyToday">${fmtHM(studyAll())}</b></span>
+        <button class="text-btn" data-action="settings">설정</button>
+      </div>
+    </footer>`;
+    }
     return `
     <footer class="modebar">
       ${on ? `
@@ -324,7 +364,7 @@
       </div>` : `
       <button class="btn primary" data-action="modeOn">미니멀 모드 켜기</button>`}
       <div class="sub">
-        <span>오늘 순공 <b data-bind="studyToday">${fmtHM(studyToday())}</b> · 참음 <b>${todayCount('resisted')}</b>회</span>
+        <span>오늘 공부 <b data-bind="studyToday">${fmtHM(studyAll())}</b> · 참음 <b>${todayCount('resisted')}</b>회</span>
         <button class="text-btn" data-action="settings">설정</button>
       </div>
     </footer>`;
@@ -350,6 +390,25 @@
 
   function viewGate() {
     if (!gate) gate = newGate();
+    if (pinOn()) {
+      return `
+    <section class="view gate">
+      <div class="topbar"><button class="back" data-action="gateCancel">‹ 돌아가기</button></div>
+      <div class="gate-main">
+        <p class="kicker">보호자 비밀번호가 있어야 꺼져요</p>
+        <p class="q">지금 끄려는 이유는?</p>
+        <div class="chips" role="group" aria-label="끄는 이유">
+          ${REASONS.map(r => `<button class="chip" data-action="gateReason" data-id="${r.id}" aria-pressed="${gate.reason === r.id}">${esc(r.label)}</button>`).join('')}
+        </div>
+        <p class="nudge" data-bind="nudge">${esc(nudgeText())}</p>
+        <input id="pin-gate" class="pin-input" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="보호자 비밀번호" aria-label="보호자 비밀번호">
+      </div>
+      <div class="gate-actions">
+        <button class="btn primary" data-action="gatePinConfirm">미니멀 모드 끄기</button>
+        <button class="btn ghost" data-action="gateCancel">계속 집중할게요</button>
+      </div>
+    </section>`;
+    }
     return `
     <section class="view gate">
       <div class="topbar"><button class="back" data-action="gateCancel">‹ 돌아가기</button></div>
@@ -418,7 +477,7 @@
     for (let i = 6; i >= 0; i--) {
       const a = startOfDay(today0 - i * DAY + DAY / 2); // 반나절 더해서 날짜 경계 오차 방지
       const b = Math.min(startOfDay(a + DAY + DAY / 2), now);
-      out.push({ a, ms: sumIn(state.studyLog, a, b, act) });
+      out.push({ a, ms: sumIn(state.studyLog, a, b, act), yp: ypMs(dayKey(a)) });
     }
     return out;
   }
@@ -426,8 +485,10 @@
   function viewTimer() {
     const t = state.timer, s = state.settings;
     const week = weekData();
-    const max = Math.max(...week.map(d => d.ms), 1);
-    const weekSum = week.reduce((acc, d) => acc + d.ms, 0);
+    const max = Math.max(...week.map(d => d.ms + d.yp), 1);
+    const weekSum = week.reduce((acc, d) => acc + d.ms + d.yp, 0);
+    const hasYp = week.some(d => d.yp > 0);
+    const ypToday = ypMs();
     const dayNames = '일월화수목금토';
     return `
     <section class="view timer">
@@ -448,17 +509,22 @@
         </div>` : ''}
       </div>
       <div class="stat-row">
-        <div><span>오늘 순공</span><b data-bind="studyToday">${fmtHM(studyToday())}</b></div>
+        <div><span>오늘 공부</span><b data-bind="studyToday">${fmtHM(studyAll())}</b></div>
         <div><span>최근 7일</span><b>${fmtHM(weekSum)}</b></div>
+      </div>
+      <div class="yp-row">
+        <span>열품타 기록 · 오늘 <b>${ypToday ? fmtDur(ypToday) : '없음'}</b></span>
+        <button class="btn sm" data-action="ypEdit">${ypToday ? '고치기' : '입력'}</button>
       </div>
       <div class="week">
         ${week.map((d, i) => `
         <div class="wk">
           <span class="wk-d">${i === 6 ? '오늘' : dayNames[new Date(d.a).getDay()]}</span>
-          <span class="wk-bar"><i style="width:${Math.round((d.ms / max) * 100)}%"></i></span>
-          <span class="wk-v">${fmtHM(d.ms)}</span>
+          <span class="wk-bar"><i style="width:${Math.round((d.ms / max) * 100)}%"></i><i class="yp" style="width:${Math.round((d.yp / max) * 100)}%"></i></span>
+          <span class="wk-v">${fmtHM(d.ms + d.yp)}</span>
         </div>`).join('')}
       </div>
+      ${hasYp ? '<p class="note legend"><i class="sw"></i> 이 앱 타이머 <i class="sw yp"></i> 열품타</p>' : ''}
       <label class="switch-row"><span>공부하는 동안 화면 켜 두기</span><input type="checkbox" data-change="wake" ${wantWake ? 'checked' : ''}></label>
       <p class="note">다른 앱으로 가도 시간은 계속 기록돼요. 뽀모도로 알림음은 이 화면이 켜져 있을 때만 울려요.</p>
     </section>`;
@@ -585,7 +651,9 @@
           </div>`).join('')}
         </div>
         <button class="btn sm" data-action="addApp">+ 앱 추가</button>
-        <p class="note">‘단축어’로 여는 앱은 단축어 앱에 같은 이름의 단축어가 있어야 열려요. (가이드 10단계)</p>
+        <p class="note">${isIphone()
+          ? '‘단축어’로 여는 앱은 단축어 앱에 같은 이름의 단축어가 있어야 열려요. (가이드 10단계)'
+          : '‘단축어로 열기’는 아이폰에서만 돼요. 다른 폰에서는 앱 주소·전화·문자·웹사이트 방식으로 바꿔 주세요.'}</p>
       </section>
 
       <section class="section">
@@ -604,13 +672,23 @@
         <p class="note">날짜를 비워 두면 홈에 안 보여요.</p>
       </section>
 
+      ${isIphone() ? `
       <section class="section">
         <h2>끄기 관문</h2>
-        <div class="seg" role="group" aria-label="끄기 전에 기다리는 시간">
+        <div class="seg" role="group" aria-label="끄는 방법">
+          <button data-action="gateModeSet" data-v="wait" aria-pressed="${!pinOn()}">기다리기</button>
+          <button data-action="gateModeSet" data-v="pin" aria-pressed="${pinOn()}">보호자 비밀번호</button>
+        </div>
+        ${pinOn() ? `
+        <p class="note">미니멀 모드를 끌 때 보호자 비밀번호를 넣어야 해요. 비밀번호는 알아볼 수 없게 바꿔서 이 폰에만 저장해요.</p>
+        <button class="btn sm" data-action="pinChange">비밀번호 바꾸기</button>
+        <p class="note"><b>더 단단하게:</b> 웹앱을 지우거나 단축어 앱에서 자동화를 끄면 비밀번호 없이도 풀 수 있어요. 막으려면 보호자가 아이폰 <b>설정 → 스크린 타임</b>에서 암호를 걸고, 단축어 앱에 시간 제한을 걸거나 앱 삭제를 막아 두세요.</p>
+        <p class="note"><b>비밀번호를 잊었다면:</b> 홈 화면에서 미니멀 아이콘을 지우고 다시 추가하면 처음 상태가 돼요. 이 앱의 설정과 기록도 함께 지워져요.</p>` : `
+        <div class="seg small" role="group" aria-label="끄기 전에 기다리는 시간">
           ${GATE_OPTIONS.map(n => `<button data-action="gateSet" data-n="${n}" aria-pressed="${s.gateSeconds === n}">${secsLabel(n)}</button>`).join('')}
         </div>
-        <p class="note">미니멀 모드를 끄려면 이 시간만큼 기다려야 해요. 충동은 보통 1~2분이면 가라앉아요.</p>
-      </section>
+        <p class="note">미니멀 모드를 끄려면 이 시간만큼 기다려야 해요. 충동은 보통 1~2분이면 가라앉아요. 부모님이 관리하게 하려면 ‘보호자 비밀번호’를 고르세요.</p>`}
+      </section>` : ''}
 
       <section class="section">
         <h2>화면</h2>
@@ -628,7 +706,7 @@
         </div>
       </section>
 
-      <section class="section">
+      ${isIphone() ? `<section class="section">
         <h2>단축어 이름</h2>
         <label class="field col"><span>켤 때 실행</span><input type="text" data-input="shortcutOn" value="${esc(s.shortcutOn)}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
         <label class="field col"><span>끌 때 실행</span><input type="text" data-input="shortcutOff" value="${esc(s.shortcutOff)}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
@@ -638,6 +716,15 @@
       <section class="section">
         <h2>설정 가이드</h2>
         <button class="btn sm" data-action="openGuide">가이드 열기 · ${guideProgress()} 완료</button>
+      </section>` : ''}
+
+      <section class="section">
+        <h2>쓰는 폰</h2>
+        <div class="seg" role="group" aria-label="쓰는 폰">
+          <button data-action="deviceSet" data-v="iphone" aria-pressed="${isIphone()}">아이폰</button>
+          <button data-action="deviceSet" data-v="other" aria-pressed="${!isIphone()}">다른 폰</button>
+        </div>
+        <p class="note">미니멀 모드 전환(단축어·집중 모드)은 아이폰에서만 돼요. 다른 폰은 시계·명언·앱 목록·공부 타이머만 쓰는 가벼운 모드예요.</p>
       </section>
 
       <section class="section">
@@ -898,6 +985,90 @@
       </div>`);
   }
 
+  /* ---------- 보호자 비밀번호 ---------- */
+  // 비밀번호는 PBKDF2(SHA-256)로 바꾼 값만 저장해요. 원래 비밀번호는 어디에도 남지 않아요.
+  const PIN_ITER = 150000;
+  const b64 = buf => btoa(String.fromCharCode(...new Uint8Array(buf)));
+  async function hashPin(pin, saltB64, iter) {
+    const salt = Uint8Array.from(atob(saltB64), c => c.charCodeAt(0));
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveBits']);
+    const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, key, 256);
+    return b64(bits);
+  }
+  async function makePin(pin) {
+    const salt = b64(crypto.getRandomValues(new Uint8Array(16)));
+    return { salt, iter: PIN_ITER, hash: await hashPin(pin, salt, PIN_ITER) };
+  }
+  const pinLockedFor = () => Math.max(0, (state.pinFail.until || 0) - Date.now());
+  // 맞으면 true. 5번 틀리면 1분 동안 잠가요.
+  async function verifyPin(pin) {
+    const p = state.settings.pin;
+    if (!p) return true;
+    const wait = pinLockedFor();
+    if (wait) { toast(`여러 번 틀려서 잠겼어요. ${Math.ceil(wait / 1000)}초 뒤에 다시 해 주세요`); return false; }
+    let ok = false;
+    try { ok = (await hashPin(String(pin || ''), p.salt, p.iter || PIN_ITER)) === p.hash; } catch (e) { ok = false; }
+    if (ok) { state.pinFail = { n: 0, until: 0 }; save(); return true; }
+    const n = (state.pinFail.n || 0) + 1;
+    state.pinFail = n >= 5 ? { n: 0, until: Date.now() + 60000 } : { n, until: 0 };
+    save();
+    toast(n >= 5 ? '5번 틀려서 1분 동안 잠겼어요' : `비밀번호가 달라요 (${n}/5)`);
+    return false;
+  }
+  const pinOk = /^\d{4,12}$/;
+  const canHash = () => !!(window.crypto && crypto.subtle);
+
+  // 보호자 확인이 필요한 일: 비밀번호를 물어보고 맞으면 then()을 실행해요.
+  let pinThen = null;
+  function requirePin(text, then) {
+    if (!pinOn()) { then(); return; }
+    pinThen = then;
+    modal(`
+      <h3>보호자 확인</h3>
+      <p class="modal-text">${esc(text)}</p>
+      <input id="pin-check" class="pin-input" type="password" inputmode="numeric" autocomplete="off" maxlength="12" placeholder="보호자 비밀번호" aria-label="보호자 비밀번호">
+      <div class="row-btns">
+        <button class="btn primary sm" data-action="pinCheckOk">확인</button>
+        <button class="btn ghost sm" data-action="closeModal">취소</button>
+      </div>`);
+  }
+  function setPinModal() {
+    if (!canHash()) { toast('이 브라우저에서는 비밀번호 기능을 쓸 수 없어요'); return; }
+    modal(`
+      <h3>보호자 비밀번호 정하기</h3>
+      <p class="note">보호자가 직접 입력해 주세요. 숫자 4~12자리예요. 잊어버리면 되찾을 수 없어요.</p>
+      <input id="pin-new" class="pin-input" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12" placeholder="새 비밀번호" aria-label="새 비밀번호">
+      <input id="pin-new2" class="pin-input" type="password" inputmode="numeric" autocomplete="new-password" maxlength="12" placeholder="한 번 더" aria-label="새 비밀번호 확인">
+      <div class="row-btns">
+        <button class="btn primary sm" data-action="pinSave">저장</button>
+        <button class="btn ghost sm" data-action="closeModal">취소</button>
+      </div>`);
+  }
+
+  /* ---------- 열품타 시간 입력 ---------- */
+  let ypKey = null;
+  function ypModal(k) {
+    ypKey = k;
+    const today = dayKey(), yday = dayKey(startOfDay() - DAY / 2);
+    const cur = +state.ypLog[k] || 0;
+    modal(`
+      <h3>열품타 공부 시간</h3>
+      <div class="seg small" role="group" aria-label="날짜">
+        <button data-action="ypDay" data-k="${today}" aria-pressed="${k === today}">오늘</button>
+        <button data-action="ypDay" data-k="${yday}" aria-pressed="${k === yday}">어제</button>
+      </div>
+      <div class="two">
+        <label class="field col"><span>시간</span><input id="yp-h" type="number" inputmode="numeric" min="0" max="24" value="${cur ? Math.floor(cur / 60) : ''}" placeholder="0"></label>
+        <label class="field col"><span>분</span><input id="yp-m" type="number" inputmode="numeric" min="0" max="59" value="${cur ? cur % 60 : ''}" placeholder="0"></label>
+      </div>
+      <p class="note">열품타 앱에 나온 그날 총 공부 시간을 적어요. 같은 공부를 이 앱 타이머로도 쟀다면 한 곳 시간만 넣어 주세요(두 번 더해져요).</p>
+      <div class="row-btns">
+        <button class="btn primary sm" data-action="ypSave">저장</button>
+        ${cur ? '<button class="btn sm danger" data-action="ypClear">지우기</button>' : ''}
+        <button class="btn ghost sm" data-action="closeModal">취소</button>
+      </div>`);
+  }
+
   /* ---------- 모드 켜기/끄기 ---------- */
   function runShortcut(name) {
     if (!name) return;
@@ -925,6 +1096,7 @@
 
   function openApp(a) {
     if (a.kind === 'builtin') { if (a.value === 'timer') go('timer'); return; }
+    if (a.kind === 'shortcut' && !isIphone()) { toast('‘단축어로 열기’는 아이폰에서만 돼요. 설정에서 여는 방법을 바꿔 주세요'); return; }
     const url = appUrl(a);
     if (!url) { toast('여는 주소가 비어 있어요. 설정에서 확인해 주세요'); return; }
     window.location.href = url;
@@ -970,6 +1142,77 @@
       gate = null;
       endMode(reason);
     },
+    async gatePinConfirm() {
+      if (!gate) return;
+      if (!gate.reason) { toast('이유를 하나 골라 주세요'); return; }
+      const input = q('#pin-gate');
+      const ok = await verifyPin(input ? input.value : '');
+      if (!ok) { if (input) { input.value = ''; input.focus(); } return; }
+      const reason = gate.reason;
+      gate = null;
+      endMode(reason);
+    },
+    async pinCheckOk() {
+      const input = q('#pin-check');
+      if (!(await verifyPin(input ? input.value : ''))) { if (input) { input.value = ''; input.focus(); } return; }
+      const fn = pinThen; pinThen = null;
+      closeModal();
+      if (fn) fn();
+    },
+    async pinSave() {
+      const a = q('#pin-new').value, b = q('#pin-new2').value;
+      if (!pinOk.test(a)) { toast('숫자 4~12자리로 정해 주세요'); return; }
+      if (a !== b) { toast('두 번 입력한 비밀번호가 달라요'); return; }
+      try { state.settings.pin = await makePin(a); } catch (e) { toast('비밀번호를 저장하지 못했어요'); return; }
+      state.settings.gateMode = 'pin';
+      state.pinFail = { n: 0, until: 0 };
+      save();
+      closeModal();
+      render();
+      toast('보호자 비밀번호를 걸었어요');
+    },
+    gateModeSet(el) {
+      const v = el.dataset.v;
+      if (v === 'pin') { if (!pinOn()) setPinModal(); return; }
+      if (!pinOn()) return;
+      requirePin('비밀번호를 끄고 ‘기다리기’로 바꾸려면 보호자 비밀번호가 필요해요.', () => {
+        state.settings.pin = null;
+        state.settings.gateMode = 'wait';
+        save();
+        render();
+        toast('기다리기로 바꿨어요');
+      });
+    },
+    pinChange() { requirePin('비밀번호를 바꾸려면 지금 비밀번호가 필요해요.', setPinModal); },
+    deviceOther() {
+      state.settings.device = 'other';
+      state.onboarded = true;
+      save();
+      render();
+      toast('가벼운 모드로 쓸게요. 설정에서 언제든 바꿀 수 있어요');
+    },
+    deviceIphone() { state.settings.device = 'iphone'; save(); render(); },
+    deviceSet(el) {
+      const v = el.dataset.v === 'other' ? 'other' : 'iphone';
+      if (v === 'other' && state.mode.on) { toast('미니멀 모드를 먼저 꺼 주세요'); return; }
+      state.settings.device = v;
+      save();
+      render();
+    },
+    ypEdit() { ypModal(dayKey()); },
+    ypDay(el) { ypModal(el.dataset.k); },
+    ypSave() {
+      const h = Math.floor(+q('#yp-h').value || 0), m = Math.floor(+q('#yp-m').value || 0);
+      if (h < 0 || m < 0 || m > 59 || h > 24) { toast('시간을 다시 확인해 주세요'); return; }
+      const total = h * 60 + m;
+      if (total > 24 * 60) { toast('하루는 24시간까지만 넣을 수 있어요'); return; }
+      if (total) state.ypLog[ypKey] = total; else delete state.ypLog[ypKey];
+      save();
+      closeModal();
+      render();
+      toast(total ? `열품타 ${fmtDur(total * MIN)} 저장했어요` : '지웠어요');
+    },
+    ypClear() { delete state.ypLog[ypKey]; save(); closeModal(); render(); toast('지웠어요'); },
     home() { go('home'); },
     settings() { go('settings'); },
     openGuide() { state.onboarded = true; state.guideStarted = true; save(); go('guide'); },
@@ -1093,7 +1336,8 @@
       const t = q('#bk');
       try { await navigator.clipboard.writeText(t.value); toast('복사했어요'); } catch (e) { t.focus(); t.select(); toast('글자를 길게 눌러 복사해 주세요'); }
     },
-    restore() {
+    restore() { requirePin('복원하면 비밀번호 설정도 바뀔 수 있어서 보호자 확인이 필요해요.', () => ACTIONS.restoreOpen()); },
+    restoreOpen() {
       modal(`
         <h3>복원</h3>
         <p class="note">백업해 둔 글자를 붙여 넣으세요. 지금 설정과 기록은 덮어써져요.</p>
@@ -1114,7 +1358,8 @@
         toast('복원했어요');
       } catch (e) { toast('백업 글자가 올바르지 않아요'); }
     },
-    resetAll() {
+    resetAll() { requirePin('초기화하려면 보호자 비밀번호가 필요해요.', () => ACTIONS.resetConfirm()); },
+    resetConfirm() {
       confirmModal('모든 설정과 기록을 지울까요? 되돌릴 수 없어요.', '모두 지우기', () => {
         try { localStorage.removeItem(KEY); } catch (e) { /* 무시 */ }
         memoryStore = null;
@@ -1224,7 +1469,7 @@
     if (view === 'timer') {
       setText('timerDisplay', timerDisplayText());
       setText('timerLabel', timerLabel());
-      setText('studyToday', fmtHM(studyToday()));
+      setText('studyToday', fmtHM(studyAll()));
       return;
     }
     if (view !== 'home') return;
@@ -1235,7 +1480,7 @@
     setHTML('clock', clockHTML());
     setText('date', dateText());
     setText('modeFor', modeForText());
-    setText('studyToday', fmtHM(studyToday()));
+    setText('studyToday', fmtHM(studyAll()));
     setText('studyMeta', studyMetaText());
   }
   setInterval(tick, 200);

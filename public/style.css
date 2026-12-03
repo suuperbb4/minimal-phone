@@ -186,8 +186,9 @@ b { font-weight: 650; }
 .week { display: grid; gap: 6px; margin: 14px 0 10px; }
 .wk { display: grid; grid-template-columns: 2.6em 1fr 3.6em; align-items: center; gap: 10px; font-size: 14px; }
 .wk-d { color: var(--muted); }
-.wk-bar { height: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.wk-bar { display: flex; height: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
 .wk-bar i { display: block; height: 100%; background: var(--fg); }
+.wk-bar i.yp { background: var(--muted); opacity: .55; }
 .wk-v { text-align: right; font-variant-numeric: tabular-nums; }
 
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; }
@@ -275,3 +276,12 @@ b { font-weight: 650; }
 .copy { font: inherit; font-size: 12px; margin-left: 6px; padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--fg); vertical-align: 1px; cursor: pointer; }
 .copy:active { background: var(--line); }
 .tip { margin: 4px 0 10px; font-size: 14px; line-height: 1.7; }
+
+/* 열품타 기록 */
+.yp-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.legend { display: flex; align-items: center; gap: 6px; }
+.legend .sw { display: inline-block; width: 14px; height: 8px; border-radius: 2px; background: var(--fg); }
+.legend .sw.yp { background: var(--muted); opacity: .55; margin-left: 8px; }
+/* 보호자 비밀번호 */
+.pin-input { display: block; width: 100%; box-sizing: border-box; margin: 14px 0 6px; padding: 14px; font-size: 22px; letter-spacing: .3em; text-align: center; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--fg); }
+.text-btn.small { font-size: 14px; margin-top: 10px; color: var(--muted); }
