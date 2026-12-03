@@ -5,7 +5,7 @@
  * 미니멀 모드 켜기/끄기는 iOS 단축어(집중 모드 + 자동화)를 실행해서 이뤄져요.
  */
 (() => {
-  const VERSION = '1.7.0';
+  const VERSION = '1.7.1';
   const KEY = 'minimal.v1';
   const DAY = 86400000;
   const MIN = 60000;
@@ -980,6 +980,14 @@
         </ol>`,
       },
       {
+        id: 'lock', title: '사용법 유도 준비 (이 웹앱 밖으로 못 나가게)', time: '2분', body: `
+        <p>집중 모드는 SNS만 막아요. <b>사용법 유도</b>를 켜 두면 암호를 넣기 전까지 이 웹앱 밖으로 아예 못 나가요. 공부할 때, 폰을 손에서 놓기 힘들 때 써요.</p>
+        ${gaSetupHtml()}
+        <h4>쓸 때</h4>
+        ${gaUseHtml()}
+        <p class="note">아직 실제 아이폰에서 확인 전이에요. 메뉴 이름이 다르면 캡처해서 알려 주세요.</p>`,
+      },
+      {
         id: 'test', title: '테스트', time: '1분', body: `
         <ol>
           <li>홈에서 <b>미니멀 모드 켜기</b> → 단축어 앱이 잠깐 열렸다가 <b>흑백 + 홈 화면</b>이 되면 성공</li>
@@ -1186,28 +1194,38 @@
   /* ---------- 열품타 시간 입력 ---------- */
   let ypKey = null;
   // 사용법 유도(Guided Access): 한 앱 밖으로 못 나가게 하는 iOS 기능. 웹앱이 직접 켤 수는 없어서 방법만 안내해요.
+  // 설정 가이드(guideSteps의 'lock')와 공부 타이머 화면(guidedAccessModal)에서 같이 써요.
   // 2026-12 기준 실제 아이폰에서 메뉴 이름 확인 전이에요. 확인하면 사진(shot)을 넣고 '확인 전' 문구를 지워요.
-  function guidedAccessModal() {
-    const cp = t => `<code>${t}</code><button type="button" class="copy" data-action="copyText" data-text="${t}" aria-label="${t} 복사">복사</button>`;
-    modal(`
-      <h3>이 화면에 폰 묶어 두기</h3>
-      <p class="note">아이폰의 <b>사용법 유도</b> 기능을 써요. 켜 두면 암호를 넣기 전까지 이 웹앱 밖으로 못 나가요. 홈 화면, 알림, 다른 앱이 다 막혀요.</p>
-      <h4>처음 한 번만 설정</h4>
+  const gaCp = t => `<code>${t}</code><button type="button" class="copy" data-action="copyText" data-text="${t}" aria-label="${t} 복사">복사</button>`;
+  function gaSetupHtml() {
+    return `
       <ol class="steps">
-        <li><b>설정</b> → <b>손쉬운 사용</b> → <b>사용법 유도</b><br>설정 위쪽 검색창에 ${cp('사용법 유도')} 넣어도 돼요.
+        <li><b>설정</b> → <b>손쉬운 사용</b> → <b>사용법 유도</b><br>설정 위쪽 검색창에 ${gaCp('사용법 유도')} 넣어도 돼요.
           <p class="tip"><button type="button" class="btn sm" data-action="runMain" data-cmd="설정:손쉬운사용">손쉬운 사용 화면 열기</button></p></li>
         <li><b>사용법 유도</b> 켜기</li>
         <li><b>암호 설정</b> → <b>사용법 유도 암호 설정</b><br>부모님이 정하면 더 단단해요. 혼자 쓰면 기억하기 쉬운 숫자로.</li>
         <li>바로 풀리지 않게 하려면 같은 화면에서 <b>Face ID</b>는 꺼 두기</li>
         <li><b>손쉬운 사용 단축키</b>가 켜져 있는지 확인</li>
-      </ol>
-      <h4>공부할 때</h4>
+      </ol>`;
+  }
+  function gaUseHtml() {
+    return `
       <ol class="steps">
-        <li>이 공부 타이머 화면에서 <b>측면 버튼을 빠르게 3번</b> 눌러요.</li>
+        <li>이 웹앱 화면에서 <b>측면 버튼을 빠르게 3번</b> 눌러요.</li>
         <li><b>사용법 유도</b> → 오른쪽 위 <b>시작</b><br>왼쪽 아래 <b>옵션 → 시간 제한</b>으로 50분처럼 정해 둘 수도 있어요.</li>
         <li>풀 때: 측면 버튼 3번 → 암호 → 왼쪽 위 <b>종료</b></li>
       </ol>
-      <p class="note">‘공부하는 동안 화면 켜 두기’를 같이 켜 두면 화면이 꺼지지 않아요.<br>아직 실제 아이폰에서 확인 전이에요. 메뉴 이름이 다르면 화면을 캡처해서 알려 주세요.</p>
+      <p class="note">묶어 둔 동안에는 카카오톡·전화처럼 이 웹앱 밖의 앱도 못 열어요. 연락이 필요할 땐 풀고 써요. 공부 타이머의 ‘공부하는 동안 화면 켜 두기’를 같이 켜 두면 화면이 꺼지지 않아요.</p>`;
+  }
+  function guidedAccessModal() {
+    modal(`
+      <h3>이 화면에 폰 묶어 두기</h3>
+      <p class="note">아이폰의 <b>사용법 유도</b> 기능을 써요. 켜 두면 암호를 넣기 전까지 이 웹앱 밖으로 못 나가요. 홈 화면, 알림, 다른 앱이 다 막혀요.</p>
+      <h4>쓰는 법</h4>
+      ${gaUseHtml()}
+      <h4>아직 준비 안 했다면 (처음 한 번)</h4>
+      ${gaSetupHtml()}
+      <p class="note">아직 실제 아이폰에서 확인 전이에요. 메뉴 이름이 다르면 화면을 캡처해서 알려 주세요.</p>
       <div class="row-btns">
         <button class="btn primary sm" data-action="closeModal">알겠어요</button>
       </div>`);
