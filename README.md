@@ -34,6 +34,7 @@
 
 ## 개발 메모
 
-- 빌드 과정 없이 HTML/CSS/JS 파일 그대로 배포해요. GitHub Pages는 `gh-pages` 브랜치 루트에서 나가요. 고친 뒤에는 `git push origin main main:gh-pages`로 두 브랜치에 같이 올려요.
-- 파일을 고쳤다면 `sw.js`의 `CACHE` 버전을 올려야 아이폰에 새 버전이 받아져요.
+- 앱 파일은 `public/` 폴더에 있고, 빌드 과정 없이 그대로 배포해요.
+- Cloudflare Pages가 `main` 브랜치를 자동으로 배포해요(빌드 명령 없음, 출력 폴더 `public`).
+- 파일을 고쳤다면 `public/sw.js`의 `CACHE` 버전을 올려야 아이폰에 새 버전이 받아져요.
 - 아이콘은 `python3 tools/make_icons.py`(Pillow 필요)로 다시 만들 수 있어요.

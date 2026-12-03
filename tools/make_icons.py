@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw
 
 BG = (232, 230, 224)  # 페이퍼 배경 #e8e6e0
 FG = (22, 22, 22)     # 글자색 #161616
-OUT = Path(__file__).resolve().parent.parent / "icons"
+OUT = Path(__file__).resolve().parent.parent / "public" / "icons"
 
 
 def make(size: int, track_ratio: float, path: Path) -> None:
