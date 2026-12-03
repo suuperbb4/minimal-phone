@@ -1,6 +1,6 @@
 // 오프라인에서도 바로 열리도록 앱 파일을 기기에 저장해 두는 서비스 워커.
 // 파일을 고치면 아래 CACHE 버전을 꼭 올려야 아이폰에 새 버전이 받아져요.
-const CACHE = 'minimal-v1.5.2';
+const CACHE = 'minimal-v1.5.3';
 const ASSETS = [
   './',
   './index.html',

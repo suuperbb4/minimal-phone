@@ -5,7 +5,7 @@
  * 미니멀 모드 켜기/끄기는 iOS 단축어(집중 모드 + 자동화)를 실행해서 이뤄져요.
  */
 (() => {
-  const VERSION = '1.5.2';
+  const VERSION = '1.5.3';
   const KEY = 'minimal.v1';
   const DAY = 86400000;
   const MIN = 60000;
@@ -784,8 +784,11 @@
     // iOS 18.7 확인: '설정'(첫 화면), '설정:색상필터'(디스플레이 및 텍스트 크기), '설정:집중모드2'(prefs:root=DO_NOT_DISTURB → 집중 모드 화면)는 돼요.
     // '설정:집중모드'(prefs:root=FOCUS)는 첫 화면까지만 가요.
     const setBtn = (cmd, label) => `<p class="tip"><button type="button" class="btn sm" data-action="runMain" data-cmd="${cmd}">${label}</button></p>`;
-    const runMain = `아래 검색창에 ${cp('단축어 실행')} → <b>단축어 실행</b> 누르기 → 파란 글씨 <b>단축어</b>를 눌러 <b>${main}</b> 고르기 → <b>완료</b>`;
-    const auto = '→ <b>즉시 실행</b> 선택, <b>실행하면 알리기</b> 끄기 → 다음 → <b>새로운 빈 자동화</b>';
+    const runMain = `아래 검색창에 ${cp('단축어 실행')} → <b>단축어 실행</b> 누르기 → 파란 글씨 <b>단축어</b>를 눌러 <b>${main}</b> 고르기`;
+    // iOS 27.0.1에서 확인한 순서(2026-12-03): 자동화는 '새 단축어 + 자동화(언제 실행할지)'로 만들어요.
+    const autoStart = '단축어 앱 → <b>자동화</b> 화면 → 아래 <b>+</b> → 아래쪽 파란 <b>자동화</b> 버튼';
+    const autoEnd = '<b>자동화</b> 켬, <b>알리기</b> 끔 (처음부터 그렇게 되어 있으면 그대로)';
+    const oldIos = '<p class="note">iOS 18 이하: 자동화 탭 → <b>+</b> → 같은 항목 고르기 → <b>즉시 실행</b>, 알리기 끄기 → <b>새로운 빈 자동화</b> → 단축어 실행 → 미니멀</p>';
     return [
       {
         id: 'install', title: '이 웹앱을 홈 화면에 추가', time: '1분', body: `
@@ -823,21 +826,26 @@
         id: 'aBlock', title: '자동화 ① SNS 열면 홈으로 튕기기', time: '2분', body: `
         ${autoBtn}
         <ol>
-          <li>단축어 앱 맨 아래 <b>자동화</b> 탭 → 오른쪽 위 <b>+</b> → <b>앱</b></li>
-          <li><b>선택</b>을 눌러 막을 앱을 전부 체크<br>
-            <span class="note">인스타그램, 틱톡, 유튜브, X, 스레드, 크롬, 네이버, 웹툰 앱 등</span></li>
-          <li><b>열릴 때</b>만 체크 ${auto}</li>
+          <li>${autoStart} → 목록을 내려서 <b>앱</b></li>
+          <li>흐린 파란 글씨 <b>앱</b>을 누르고, 아래 검색으로 막을 앱을 찾아 누르기. 더 넣으려면 <b>+</b><br>
+            <span class="note">인스타그램, 유튜브, 틱톡, X, 스레드, 크롬, 네이버, 웹툰 앱 등</span></li>
+          <li><b>열릴 때</b> 그대로 · ${autoEnd}</li>
           <li>${runMain}</li>
+          <li>맨 위 이름을 ${cp('미니멀 튕기기')}(으)로 바꾸고 <b>‹</b> 로 나오기</li>
         </ol>
+        ${oldIos}
         <p class="note">미니멀 모드일 때만 홈으로 튕기고, 평소에는 아무 일도 없어요. Safari는 넣지 마세요(이 웹앱까지 튕길 수 있어요).</p>`,
       },
       {
         id: 'aOff', title: '자동화 ② 몰래 끄면 다시 켜기 (선택)', time: '1분', body: `
         ${autoBtn}
         <ol>
-          <li>단축어 앱 맨 아래 <b>자동화</b> 탭 → 오른쪽 위 <b>+</b> → <b>집중 모드</b> → <b>독서</b> → <b>끌 때</b>만 체크 ${auto}</li>
+          <li>${autoStart} → 목록을 내려서 <b>집중 모드</b> → <b>독서</b> → <b>끌 때</b></li>
+          <li>${autoEnd}</li>
           <li>${runMain}</li>
+          <li>맨 위 이름을 ${cp('미니멀 지키기')}(으)로 바꾸고 <b>‹</b> 로 나오기</li>
         </ol>
+        ${oldIos}
         <p class="note">제어 센터에서 몰래 꺼도 다시 켜져요. 끄는 길은 이 웹앱의 ${secs} 관문뿐이에요.</p>
         <p class="note">비상 탈출: 단축어 앱 → 자동화에서 이 자동화를 끄면 돼요.</p>`,
       },
