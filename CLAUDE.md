@@ -39,7 +39,7 @@
   - iCloud로 추가한 단축어 이름은 NFD(자모 분리)예요. 그래서 웹앱은 `'미니멀'.normalize('NFD')`로 불러요(`SHARED_NAME`). 한글 파일 이름도 Mac에서 NFD라 `build_worker.py`가 NFC로 맞춰요.
   - 조건문에서 '단축어 입력'을 바로 비교하면 '값이 있음/없음'만 돼요. 그래서 맨 앞에서 텍스트 동작에 단축어 입력을 넣고 그걸로 비교해요.
   - 독서 켜기·끄기, 흑백(색상 필터 동작 `com.apple.UniversalAccess.UASettingsShortcuts.UAToggleColorFiltersIntent`, operation 'turn'), 앱 열기: 돼요. 처음 실행 때 '허용하겠습니까?'가 나와서 '항상 허용' 안내를 넣었어요.
-  - 웹앱에서 App-prefs:/prefs: 주소는 막혀요('주소가 유효하지 않음'). 단축어의 URL 열기로는 `prefs:root=ACCESSIBILITY&path=DISPLAY_AND_TEXT`(디스플레이 및 텍스트 크기)가 돼요. 집중 모드 주소는 설정 첫 화면까지만 가요. 설정 앱이 열려 있으면 마지막 화면이 그대로 나오니, 시험할 땐 설정 앱을 닫고 해요.
+  - 웹앱에서 App-prefs:/prefs: 주소는 막혀요('주소가 유효하지 않음'). 단축어의 URL 열기로는 `prefs:root=ACCESSIBILITY&path=DISPLAY_AND_TEXT`(디스플레이 및 텍스트 크기)가 돼요. 집중 모드는 `prefs:root=DO_NOT_DISTURB`(명령 `설정:집중모드2`)가 집중 모드 화면으로 가고, `prefs:root=FOCUS`는 첫 화면까지만 가요. 설정 앱이 열려 있으면 마지막 화면이 그대로 나오니, 시험할 땐 설정 앱을 닫고 해요.
   - `shortcuts://create-automation`(새 자동화 화면)은 웹앱에서 바로 돼요.
   - 설정 → 연결 테스트 화면에서 이런 걸 다시 확인할 수 있어요.
 - 배포 토큰: Mac 키체인(`security ... -s minimal-phone-cloudflare -a deploy`)에 저장돼 있어서 `bash tools/deploy_cloudflare.sh`만 돌리면 돼요(Claude가 직접 배포 가능).
