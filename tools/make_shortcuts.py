@@ -41,6 +41,7 @@ APPS = [
 
 # 설정 화면 바로 가기 (웹앱이 보내는 이름, 열 주소). '설정'은 설정 앱 첫 화면(앱 열기)이라 항상 돼요.
 # 아래 주소는 iOS 버전마다 되는지가 달라요. 설정 → 연결 테스트로 확인하고 되는 것만 가이드에 써요.
+# iOS 18.7: 색상필터·집중모드2 됨 / 색상필터2는 '앱' 화면, 집중모드는 첫 화면으로 감.
 SETTINGS = [
     ('설정:색상필터', 'prefs:root=ACCESSIBILITY&path=DISPLAY_AND_TEXT'),
     ('설정:색상필터2', 'App-prefs:ACCESSIBILITY&path=DISPLAY_AND_TEXT'),
