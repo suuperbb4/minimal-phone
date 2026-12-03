@@ -383,3 +383,5 @@ ol.steps li { margin: 6px 0; line-height: 1.5; }
 .cal-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 .cal-legend span { white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; }
 .cal-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.file-btn { position: relative; overflow: hidden; margin: 8px 0; }
+.file-btn input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; }

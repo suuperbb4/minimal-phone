@@ -5,7 +5,7 @@
  * 미니멀 모드 켜기/끄기는 iOS 단축어(집중 모드 + 자동화)를 실행해서 이뤄져요.
  */
 (() => {
-  const VERSION = '1.10.1';
+  const VERSION = '1.11.0';
   const KEY = 'minimal.v1';
   const DAY = 86400000;
   const MIN = 60000;
@@ -102,6 +102,10 @@
     return h ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
   }
   function fmtCountdown(ms) { const t = Math.max(0, Math.ceil(ms / 1000)); return `${pad(Math.floor(t / 60))}:${pad(t % 60)}`; }
+  function backupAgo() {
+    const d = Math.floor((startOfDay() - startOfDay(state.lastBackup)) / DAY + 0.5);
+    return d <= 0 ? '오늘' : d === 1 ? '어제' : `${d}일 전`;
+  }
   function fmtHMS(ms) { const t = Math.floor(Math.max(0, ms) / 1000); return `${Math.floor(t / 3600)}:${pad(Math.floor(t / 60) % 60)}:${pad(t % 60)}`; }
   function fmtHM(ms) { const m = Math.floor(Math.max(0, ms) / MIN); return `${Math.floor(m / 60)}:${pad(m % 60)}`; }
   function fmtDur(ms) {
@@ -154,6 +158,8 @@
       ypLog: {}, // 열품타 공부 시간(분): { 'YYYY-MM-DD': 분 }
       studyDays: {}, // 62일 지난 타이머 기록을 날짜별 합계(분)로 보관: { 'YYYY-MM-DD': 분 }
       pinFail: { n: 0, until: 0 }, // 비밀번호를 여러 번 틀리면 잠깐 잠가요
+      lastBackup: 0, // 마지막으로 백업 파일을 저장한 때
+      backupNudge: 0, // 마지막으로 '백업해 두세요' 알려 준 때
     };
   }
 
@@ -196,6 +202,7 @@
     if (!(isObj(s.pin) && typeof s.pin.salt === 'string' && typeof s.pin.hash === 'string')) s.pin = null;
     if (s.gateMode === 'pin' && !s.pin) s.gateMode = 'wait';
     if (!isObj(st.pinFail)) st.pinFail = d.pinFail;
+    for (const k of ['lastBackup', 'backupNudge']) if (!(+st[k] > 0)) st[k] = 0;
     if (!isObj(st.ypLog)) st.ypLog = {};
     for (const k of Object.keys(st.ypLog)) {
       const v = Math.round(+st.ypLog[k]);
@@ -836,11 +843,12 @@
       <section class="section">
         <h2>데이터</h2>
         <div class="row-btns">
-          <button class="btn sm" data-action="backup">백업</button>
-          <button class="btn sm" data-action="restore">복원</button>
-          <button class="btn sm danger" data-action="resetAll">초기화</button>
+          <button class="btn sm" data-action="backup">백업 파일 저장</button>
+          <button class="btn sm" data-action="restore">불러오기</button>
         </div>
-        <p class="note">모든 설정과 기록은 이 아이폰 안에만 저장돼요. 어디로도 보내지 않아요.</p>
+        <p class="note">마지막 백업: <b>${state.lastBackup ? backupAgo() : '아직 없어요'}</b></p>
+        <p class="note">설정과 공부 기록은 이 폰 안에만 있어요. 홈 화면 아이콘을 지우거나 폰을 바꾸면 사라져요. <b>백업 파일 저장</b> → <b>파일에 저장</b> → <b>iCloud Drive</b>에 두면, 새 폰에서 <b>불러오기</b>로 그대로 옮길 수 있어요. 파일은 내 iCloud에만 저장되고 다른 곳으로 보내지 않아요.</p>
+        <div class="row-btns"><button class="btn sm danger" data-action="resetAll">모두 지우기</button></div>
       </section>
 
       <p class="foot">미니멀 v${VERSION}</p>
@@ -1651,10 +1659,33 @@
     themeSet(el) { state.settings.theme = el.dataset.v; save(); render(); },
     clockSet(el) { state.settings.clock24 = el.dataset.v === '24'; save(); render(); },
 
-    backup() {
+    async backup() {
+      const data = JSON.stringify(Object.assign({}, state, { lastBackup: Date.now() }));
+      const name = `미니멀-백업-${dayKey()}.json`;
+      let file = null;
+      try { file = new File([data], name, { type: 'application/json' }); } catch (e) { /* 아주 오래된 브라우저 */ }
+      // 아이폰: 공유 화면 → '파일에 저장' → iCloud Drive
+      if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file] });
+          state.lastBackup = Date.now(); save(); render(); toast('백업했어요');
+        } catch (e) { if (e && e.name !== 'AbortError') ACTIONS.backupText(); }
+        return;
+      }
+      // 컴퓨터 등: 파일로 내려받기
+      try {
+        const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+        const a = document.createElement('a');
+        a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        state.lastBackup = Date.now(); save(); render(); toast('백업 파일을 저장했어요');
+      } catch (e) { ACTIONS.backupText(); }
+    },
+    // 파일 저장이 안 될 때만: 글자로 복사해서 메모 앱 등에 보관
+    backupText() {
       modal(`
-        <h3>백업</h3>
-        <p class="note">아래 글자를 통째로 복사해서 메모 앱 같은 곳에 보관하세요. 복원할 때 붙여 넣으면 돼요.</p>
+        <h3>글자로 백업</h3>
+        <p class="note">파일 저장이 안 돼서 글자로 보여 드려요. 통째로 복사해서 메모 앱에 보관하세요. 불러오기에서 붙여 넣으면 돼요.</p>
         <textarea id="bk" rows="6" readonly>${esc(JSON.stringify(state))}</textarea>
         <div class="row-btns">
           <button class="btn primary sm" data-action="copyBackup">복사</button>
@@ -1687,29 +1718,30 @@
     },
     async copyBackup() {
       const t = q('#bk');
-      try { await navigator.clipboard.writeText(t.value); toast('복사했어요'); } catch (e) { t.focus(); t.select(); toast('글자를 길게 눌러 복사해 주세요'); }
+      try { await navigator.clipboard.writeText(t.value); state.lastBackup = Date.now(); save(); toast('복사했어요'); } catch (e) { t.focus(); t.select(); toast('글자를 길게 눌러 복사해 주세요'); }
     },
     restore() { requirePin('복원하면 비밀번호 설정도 바뀔 수 있어서 보호자 확인이 필요해요.', () => ACTIONS.restoreOpen()); },
     restoreOpen() {
       modal(`
-        <h3>복원</h3>
-        <p class="note">백업해 둔 글자를 붙여 넣으세요. 지금 설정과 기록은 덮어써져요.</p>
-        <textarea id="rs" rows="6" placeholder="여기에 붙여 넣기"></textarea>
-        <div class="row-btns">
-          <button class="btn primary sm" data-action="doRestore">복원</button>
-          <button class="btn ghost sm" data-action="closeModal">취소</button>
-        </div>`);
+        <h3>불러오기</h3>
+        <p class="note">저장해 둔 백업 파일(<b>미니멀-백업-날짜.json</b>)을 골라요. 지금 이 폰의 설정과 기록은 백업 내용으로 바뀌어요.</p>
+        <label class="btn primary sm file-btn">백업 파일 고르기<input type="file" id="rs-file" accept=".json,application/json,text/plain" data-change="restoreFile"></label>
+        <details class="howto"><summary>글자로 백업해 뒀다면</summary>
+          <textarea id="rs" rows="5" placeholder="여기에 붙여 넣기"></textarea>
+          <button class="btn sm" data-action="doRestore">이 글자로 불러오기</button>
+        </details>
+        <button class="btn ghost sm" data-action="closeModal">취소</button>`);
     },
-    doRestore() {
+    doRestore(text) {
       try {
-        const data = JSON.parse(q('#rs').value);
+        const data = JSON.parse(typeof text === 'string' ? text : q('#rs').value);
         if (!isObj(data) || !isObj(data.settings)) throw new Error('bad');
         state = sanitize(mergeDeep(defaults(), data));
         save();
         closeModal();
         go('home');
-        toast('복원했어요');
-      } catch (e) { toast('백업 글자가 올바르지 않아요'); }
+        toast('불러왔어요');
+      } catch (e) { toast('미니멀 백업이 아니거나 망가진 파일이에요'); }
     },
     resetAll() { requirePin('초기화하려면 보호자 비밀번호가 필요해요.', () => ACTIONS.resetConfirm()); },
     resetConfirm() {
@@ -1744,6 +1776,15 @@
   };
 
   const CHANGES = {
+    restoreFile(el) {
+      const f = el.files && el.files[0];
+      if (!f) return;
+      if (f.size > 5 * 1024 * 1024) { toast('파일이 너무 커요. 미니멀 백업 파일이 맞나요?'); return; }
+      const r = new FileReader();
+      r.onload = () => ACTIONS.doRestore(String(r.result || ''));
+      r.onerror = () => toast('파일을 못 읽었어요');
+      r.readAsText(f);
+    },
     showQuote(el) { state.settings.showQuote = el.checked; save(); },
     wake(el) { setWake(el.checked); },
     ddayDate(el) { state.settings.dday.date = el.value; save(); },
@@ -1891,6 +1932,15 @@
   else state.guideResume = null;
 
   render();
+  // 공부 기록이 쌓였는데 30일 넘게 백업을 안 했으면 한 달에 한 번만 살짝 알려 줘요.
+  {
+    const now = Date.now(), M = 30 * DAY;
+    const hasRecords = state.studyLog.length > 3 || Object.keys(state.studyDays).length > 0;
+    if (hasRecords && now - state.lastBackup > M && now - state.backupNudge > M) {
+      state.backupNudge = now; save();
+      setTimeout(() => toast('기록을 지키려면 설정 → 데이터에서 백업 파일을 저장해 두세요'), 1500);
+    }
+  }
   if (view === 'guide') {
     const open = q('details.step[open]');
     if (open) open.scrollIntoView({ block: 'start' });
