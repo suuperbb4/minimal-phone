@@ -9,6 +9,7 @@ import base64
 import hashlib
 import json
 import mimetypes
+import unicodedata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,7 +32,7 @@ const bin = b64 => Uint8Array.from(atob(b64), c => c.charCodeAt(0));
 export default {
   async fetch(request) {
     if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method Not Allowed', { status: 405 });
-    let path = decodeURIComponent(new URL(request.url).pathname);
+    let path = decodeURIComponent(new URL(request.url).pathname).normalize('NFC');
     if (path.endsWith('/')) path += 'index.html';
     let f = FILES[path];
     if (!f) {
@@ -60,7 +61,8 @@ def main() -> None:
             continue
         data = p.read_bytes()
         ct = TYPES.get(p.suffix) or mimetypes.guess_type(p.name)[0] or "application/octet-stream"
-        files["/" + p.relative_to(SRC).as_posix()] = {
+        # Mac은 한글 파일 이름을 NFD(자모 분리)로 줄 때가 있어서 NFC로 맞춰요.
+        files[unicodedata.normalize("NFC", "/" + p.relative_to(SRC).as_posix())] = {
             "t": ct,
             "e": '"' + hashlib.sha256(data).hexdigest()[:16] + '"',
             "b": base64.b64encode(data).decode(),
