@@ -5,7 +5,7 @@
  * 미니멀 모드 켜기/끄기는 iOS 단축어(집중 모드 + 자동화)를 실행해서 이뤄져요.
  */
 (() => {
-  const VERSION = '1.1.0';
+  const VERSION = '1.1.1';
   const KEY = 'minimal.v1';
   const DAY = 86400000;
   const MIN = 60000;
@@ -132,6 +132,8 @@
       counters: {},
       timer: { kind: 'stopwatch', running: false, runStart: null, elapsed: 0, phase: 'work', phaseEnd: null, remaining: null, count: 0 },
       guideDone: {},
+      guideStarted: false, // 가이드를 한 번이라도 열었으면 홈에 '이어서 하기'를 보여 줘요
+      guideResume: null, // 가이드를 보다가 나갔으면 {at, step}: 다시 열 때 그 자리로
       quoteShift: { day: '', n: 0 },
       lastOff: null,
     };
@@ -286,6 +288,10 @@
           <button class="btn primary sm" data-action="openGuide">설정 가이드 시작</button>
           <button class="btn ghost sm" data-action="dismissOnboard">나중에</button>
         </div>
+      </div>` : guideLeft() ? `
+      <div class="card">
+        <p><b>설정을 이어서 해요.</b> ${guideProgress()} 완료</p>
+        <div class="row-btns"><button class="btn primary sm" data-action="openGuide">설정 가이드 이어서 하기</button></div>
       </div>` : ''}
       <header class="hero">
         <div class="clock" data-bind="clock">${clockHTML()}</div>
@@ -551,6 +557,7 @@
     const v = a.kind === 'shortcut' ? (a.value.trim() || a.name) : a.value.trim();
     return v ? `${k.short} · ${v}` : k.short;
   }
+  function guideLeft() { return state.guideStarted && guideSteps().some(st => !state.guideDone[st.id]); }
   function guideProgress() {
     const steps = guideSteps();
     return `${steps.filter(st => state.guideDone[st.id]).length} / ${steps.length}`;
@@ -818,7 +825,8 @@
   function viewGuide() {
     const steps = guideSteps();
     const done = steps.filter(st => state.guideDone[st.id]).length;
-    const firstOpen = steps.find(st => !state.guideDone[st.id]);
+    const resumeId = state.guideResume && state.guideResume.step;
+    const firstOpen = steps.find(st => st.id === resumeId) || steps.find(st => !state.guideDone[st.id]);
     return `
     <section class="view guide">
       <div class="topbar">
@@ -964,7 +972,7 @@
     },
     home() { go('home'); },
     settings() { go('settings'); },
-    openGuide() { state.onboarded = true; save(); go('guide'); },
+    openGuide() { state.onboarded = true; state.guideStarted = true; save(); go('guide'); },
     dismissOnboard() { state.onboarded = true; save(); render(); },
     closeModal() { closeModal(); },
     confirmOk() { const fn = pendingConfirm; pendingConfirm = null; closeModal(); if (fn) fn(); },
@@ -1199,6 +1207,9 @@
     if (v !== 'gate') gate = null;
     if (saveTimer) save();
     view = v;
+    if (v === 'guide') state.guideResume = { at: Date.now(), step: (state.guideResume && state.guideResume.step) || null };
+    else state.guideResume = null;
+    save();
     closeModal();
     render(false);
     if (v === 'home' && reloadWhenHome) window.location.reload();
@@ -1230,7 +1241,11 @@
   setInterval(tick, 200);
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { if (saveTimer) save(); return; }
+    if (document.hidden) {
+      if (view === 'guide') state.guideResume = { at: Date.now(), step: (state.guideResume && state.guideResume.step) || null };
+      save();
+      return;
+    }
     const now = Date.now();
     if (gate) gate.last = now; // 떠나 있던 시간은 관문 시간에 안 쳐요
     checkPomodoro(now);
@@ -1252,5 +1267,24 @@
     });
   }
 
+  // 단계를 펼치면 기억해 두기 (설정 앱에 다녀와도 그 단계로 돌아오게)
+  document.addEventListener('toggle', e => {
+    const det = e.target;
+    if (view !== 'guide' || !det.matches || !det.matches('details.step') || !det.open) return;
+    const c = det.querySelector('.check');
+    if (!c) return;
+    state.guideResume = { at: Date.now(), step: c.dataset.id };
+    save();
+  }, true);
+
+  // 가이드를 보다가 30분 안에 다시 열면 가이드로 바로 돌아가요.
+  const RESUME_MS = 30 * 60 * 1000;
+  if (state.guideResume && Date.now() - (state.guideResume.at || 0) < RESUME_MS) view = 'guide';
+  else state.guideResume = null;
+
   render();
+  if (view === 'guide') {
+    const open = q('details.step[open]');
+    if (open) open.scrollIntoView({ block: 'start' });
+  }
 })();
