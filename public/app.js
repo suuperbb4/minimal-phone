@@ -5,7 +5,7 @@
  * 미니멀 모드 켜기/끄기는 iOS 단축어(집중 모드 + 자동화)를 실행해서 이뤄져요.
  */
 (() => {
-  const VERSION = '1.5.9';
+  const VERSION = '1.6.0';
   const KEY = 'minimal.v1';
   const DAY = 86400000;
   const MIN = 60000;
@@ -101,6 +101,7 @@
     return m % 60 ? `${h}시간 ${m % 60}분` : `${h}시간`;
   }
 
+  const isAndroid = () => /Android/i.test(navigator.userAgent);
   const isStandalone = () => window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
   const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
@@ -180,7 +181,7 @@
     if (!isObj(st.timer)) st.timer = d.timer;
     if (st.timer.running && !st.timer.runStart) st.timer.running = false;
     if (!isObj(st.quoteShift)) st.quoteShift = d.quoteShift;
-    if (!['iphone', 'other'].includes(s.device)) s.device = null;
+    if (!['iphone', 'galaxy', 'other'].includes(s.device)) s.device = null;
     if (!['wait', 'pin'].includes(s.gateMode)) s.gateMode = 'wait';
     if (!(isObj(s.pin) && typeof s.pin.salt === 'string' && typeof s.pin.hash === 'string')) s.pin = null;
     if (s.gateMode === 'pin' && !s.pin) s.gateMode = 'wait';
@@ -234,6 +235,9 @@
 
   // 아이폰인지: 사용자가 고른 값이 있으면 그걸, 없으면 기기를 보고 짐작해요.
   const isIphone = () => (state.settings.device ? state.settings.device === 'iphone' : isIOS());
+  // 갤럭시(안드로이드): 웹앱이 흑백·집중 모드를 직접 켤 수 없어서, 켜고 끌 때 빠른 설정에서 하라고 안내해요.
+  const isGalaxy = () => (state.settings.device ? state.settings.device === 'galaxy' : (!isIOS() && isAndroid()));
+  const hasMode = () => isIphone() || isGalaxy();
   const pinOn = () => state.settings.gateMode === 'pin' && !!state.settings.pin;
   function bump(key) {
     const k = dayKey();
@@ -312,7 +316,9 @@
     <section class="view home">
       ${isIOS() && !isStandalone() ? `
       <div class="banner">지금 Safari에서 열려 있어요. <b>공유 → 홈 화면에 추가</b>를 한 뒤, 홈 화면 아이콘으로 열어 주세요.</div>` : ''}
-      ${!state.onboarded && !isIphone() ? `
+      ${isGalaxy() && !isStandalone() ? `
+      <div class="banner">지금 인터넷 앱에서 열려 있어요. <button class="text-btn" data-action="installApp">앱으로 설치</button>한 뒤, 홈 화면 아이콘으로 열어 주세요.</div>` : ''}
+      ${!state.onboarded && !hasMode() ? `
       <div class="card">
         <p><b>아이폰이 아닌 것 같아요.</b><br>미니멀 모드 전환(단축어·집중 모드)은 아이폰에서만 돼요. 시계, 명언, 앱 목록, 공부 타이머는 그대로 쓸 수 있어요.</p>
         <div class="row-btns">
@@ -321,13 +327,13 @@
         </div>
       </div>` : !state.onboarded ? `
       <div class="card">
-        <p><b>처음 오셨네요.</b><br>아이폰 설정을 한 번(15~20분) 해 두면, 이 화면의 버튼 하나로 아이폰이 미니멀폰이 돼요.</p>
+        <p><b>처음 오셨네요.</b><br>${isGalaxy() ? '갤럭시 설정을 한 번(10분) 해 두면, 이 화면과 빠른 설정 버튼으로 갤럭시가 미니멀폰이 돼요.' : '아이폰 설정을 한 번(15~20분) 해 두면, 이 화면의 버튼 하나로 아이폰이 미니멀폰이 돼요.'}</p>
         <div class="row-btns">
           <button class="btn primary sm" data-action="openGuide">설정 가이드 시작</button>
           <button class="btn ghost sm" data-action="dismissOnboard">나중에</button>
         </div>
-        <button class="text-btn small" data-action="deviceOther">아이폰이 아니에요</button>
-      </div>` : guideLeft() && isIphone() ? `
+        <button class="text-btn small" data-action="deviceOther">${isGalaxy() ? '갤럭시가 아니에요' : '아이폰이 아니에요'}</button>
+      </div>` : guideLeft() && hasMode() ? `
       <div class="card">
         <p><b>설정을 이어서 해요.</b> ${guideProgress()} 완료</p>
         <div class="row-btns"><button class="btn primary sm" data-action="openGuide">설정 가이드 이어서 하기</button></div>
@@ -353,7 +359,7 @@
 
   function modeBar() {
     const on = state.mode.on;
-    if (!isIphone()) {
+    if (!hasMode()) {
       return `
     <footer class="modebar">
       <div class="sub">
@@ -643,7 +649,7 @@
     <section class="view settings">
       <div class="topbar"><button class="back" data-action="home">‹ 홈</button></div>
       <h1 class="title">설정</h1>
-      ${isIphone() ? `<section class="section">
+      ${hasMode() ? `<section class="section">
         <h2>처음 설정 다시 하기</h2>
         <button class="btn primary sm" data-action="openGuide">설정 가이드 다시 보기 · ${guideProgress()} 완료</button>
         <p class="note">단축어나 자동화를 실수로 지웠거나 폰을 바꿨을 때 여기서 다시 하면 돼요.</p>
@@ -685,7 +691,7 @@
         <p class="note">날짜를 비워 두면 홈에 안 보여요.</p>
       </section>
 
-      ${isIphone() ? `
+      ${hasMode() ? `
       <section class="section">
         <h2>끄기 관문</h2>
         <div class="seg" role="group" aria-label="끄는 방법">
@@ -731,7 +737,8 @@
         <h2>쓰는 폰</h2>
         <div class="seg" role="group" aria-label="쓰는 폰">
           <button data-action="deviceSet" data-v="iphone" aria-pressed="${isIphone()}">아이폰</button>
-          <button data-action="deviceSet" data-v="other" aria-pressed="${!isIphone()}">다른 폰</button>
+          <button data-action="deviceSet" data-v="galaxy" aria-pressed="${isGalaxy()}">갤럭시</button>
+          <button data-action="deviceSet" data-v="other" aria-pressed="${!hasMode()}">다른 폰</button>
         </div>
         <p class="note">미니멀 모드 전환(단축어·집중 모드)은 아이폰에서만 돼요. 다른 폰은 시계·명언·앱 목록·공부 타이머만 쓰는 가벼운 모드예요.</p>
       </section>
@@ -753,6 +760,10 @@
   // 사진 가이드: 빨간 네모(hl)는 눌러야 할 곳. 위치는 사진 크기 대비 %.
   const shot = (n, alt, boxes) => `<figure class="shot"><img src="./guide/${n}.jpg" loading="lazy" alt="${alt}">${
     boxes.map(([l, t, w, h]) => `<span class="hl" style="left:${l}%;top:${t}%;width:${w}%;height:${h}%"></span>`).join('')}</figure>`;
+
+  // 안드로이드 크롬·삼성 인터넷이 '설치할 수 있어요' 신호를 주면 받아 뒀다가 설치 버튼에서 써요.
+  let installPrompt = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; });
 
   let editing = null;
   function openAppEditor(app, isNew) {
@@ -789,7 +800,73 @@
   }
 
   /* ---------- 화면: 설정 가이드 ---------- */
+
+  /* ---------- 갤럭시 설정 가이드 ----------
+     2026-12-03 웹 검색으로 만든 초안이에요(삼성 지원 페이지·커뮤니티). 실제 갤럭시에서 아직 확인 전.
+     - 흑백: '모드 및 루틴'의 모드 동작에 흑백이 있어요(One UI 4 이후). 수면 모드에도 흑백 옵션이 있어요.
+     - 앱 막기: 디지털 웰빙의 '집중 모드'가 고른 앱을 잠시 멈춰요. 빠른 설정에 집중 모드 버튼을 둘 수 있어요.
+     - 웹(크롬)에서 안드로이드 설정 화면으로 바로 가는 링크는 막혀 있어서(BROWSABLE 앱만 열림) 바로 가기 버튼은 없어요. */
+  function galaxySteps() {
+    const secs = secsLabel(state.settings.gateSeconds);
+    const cp = t => `<code>${t}</code><button type="button" class="copy" data-action="copyText" data-text="${t}" aria-label="${t} 복사">복사</button>`;
+    return [
+      {
+        id: 'g-install', title: '이 웹앱을 앱으로 설치', time: '1분', body: `
+        <p class="tip"><button type="button" class="btn primary sm" data-action="installApp">앱으로 설치</button></p>
+        <ol>
+          <li>버튼을 누르고 <b>설치</b>를 누르면 끝</li>
+          <li>버튼이 안 되면: <b>크롬</b>은 오른쪽 위 <b>⋮</b> → <b>홈 화면에 추가</b>(또는 <b>앱 설치</b>) → <b>설치</b><br>
+            <b>삼성 인터넷</b>은 주소창의 <b>설치 아이콘</b>, 없으면 아래 <b>≡</b> → <b>현재 페이지 추가</b> → <b>홈 화면</b></li>
+          <li>이제부터는 꼭 <b>홈 화면 아이콘</b>으로 열어요</li>
+        </ol>`,
+      },
+      {
+        id: 'g-mode', title: '‘미니멀’ 모드 만들기 (흑백 + 방해 금지)', time: '3분', body: `
+        <ol>
+          <li><b>설정</b> → <b>모드 및 루틴</b> → 위쪽 <b>모드</b> 탭 → <b>모드 추가</b>(+)</li>
+          <li>이름 ${cp('미니멀')} → 아이콘·색은 아무거나</li>
+          <li><b>방해 금지</b> 켜기 → 예외로 꼭 연락받을 사람(가족)과 <b>전화</b>만 허용</li>
+          <li><b>동작 추가</b>(또는 ‘다른 동작’) → <b>흑백</b>을 찾아 켜기<br>
+            <span class="note">‘디스플레이’ 아래에 있거나, 위 검색창에 ‘흑백’을 넣으면 나와요</span></li>
+          <li><b>완료</b>. 켜는 방법을 물으면 <b>직접 켜기</b>(수동)로 두기</li>
+        </ol>
+        <p class="note">모드를 끄면 흑백·방해 금지가 원래대로 돌아와요.</p>`,
+      },
+      {
+        id: 'g-focus', title: '집중 모드로 SNS 막기', time: '2분', body: `
+        <ol>
+          <li><b>설정</b> → <b>디지털 웰빙 및 자녀 보호 기능</b> → <b>집중 모드</b></li>
+          <li>새 집중 모드를 만들거나 있는 것(예: 공부)을 골라요</li>
+          <li>앱 고르는 화면이 나와요
+            <ul>
+              <li><b>멈출 앱</b>을 고르라고 하면: 인스타그램, 유튜브, 틱톡, X, 스레드, 크롬, 웹툰 앱 등</li>
+              <li><b>허용할 앱</b>을 고르라고 하면: 전화, 메시지, 카카오톡, 미니멀(이 앱)만</li>
+            </ul></li>
+        </ol>
+        <p class="note">집중 모드가 켜져 있으면 막은 앱을 눌러도 ‘일시 중지됨’이 나오고 안 열려요. 알림도 조용해져요.</p>`,
+      },
+      {
+        id: 'g-panel', title: '빠른 설정에 버튼 꺼내 두기', time: '1분', body: `
+        <ol>
+          <li>화면 맨 위에서 아래로 <b>두 번</b> 쓸어내려요</li>
+          <li><b>연필</b>(편집) 또는 <b>⋮</b> → <b>버튼 편집</b></li>
+          <li><b>모드</b>와 <b>집중 모드</b> 버튼을 길게 눌러 위쪽으로 끌어 놓고 <b>완료</b></li>
+        </ol>
+        <p class="note">미니멀 모드를 켜고 끌 때마다 이 두 버튼을 써요.</p>`,
+      },
+      {
+        id: 'g-test', title: '테스트', time: '1분', body: `
+        <ol>
+          <li>홈에서 <b>미니멀 모드 켜기</b> → 안내대로 빠른 설정에서 <b>모드 → 미니멀</b>, <b>집중 모드</b> 켜기</li>
+          <li>화면이 흑백이 되고, 막은 앱이 안 열리면 성공</li>
+          <li>이 웹앱에서 <b>끄기</b> → ${secs} 관문 → 안내대로 둘 다 끄기</li>
+        </ol>
+        <p class="note">갤럭시는 웹앱이 흑백·집중 모드를 직접 켤 수 없어요. 그래서 켜고 끄는 건 빠른 설정에서 직접 해요. 웹앱은 미니멀 모드 시간 기록과 끄기 관문을 맡아요.</p>`,
+      },
+    ];
+  }
   function guideSteps() {
+    if (isGalaxy()) return galaxySteps();
     const s = state.settings;
     const main = esc(mainShortcut());
     const secs = secsLabel(s.gateSeconds);
@@ -976,7 +1053,9 @@
       </div>
       <h1 class="title">설정 가이드</h1>
       <p class="lead">한 번만 해 두면 돼요. 5분 정도 걸려요. 끝낸 단계는 왼쪽 동그라미를 눌러 체크하세요.</p>
-      <p class="note">iOS 17 이상 기준이에요. iOS 버전에 따라 메뉴 이름이 조금 다를 수 있으니, 비슷한 이름을 찾거나 검색창을 써 보세요.</p>
+      <p class="note">${isGalaxy()
+        ? '갤럭시 가이드는 인터넷 자료로 만들었고, 아직 실제 갤럭시에서 확인하지 못했어요. One UI 버전마다 메뉴 이름이 다를 수 있으니, 안 보이면 설정 맨 위 <b>검색</b>에 이름을 넣어 찾아 주세요. 다른 점이 있으면 알려 주세요.'
+        : 'iOS 17 이상 기준이에요. iOS 버전에 따라 메뉴 이름이 조금 다를 수 있으니, 비슷한 이름을 찾거나 검색창을 써 보세요.'}</p>
       <div class="steps">
         ${steps.map((st, i) => `
         <details class="step${state.guideDone[st.id] ? ' done' : ''}"${firstOpen && firstOpen.id === st.id ? ' open' : ''}>
@@ -1134,7 +1213,21 @@
     if (!state.mode.on) state.mode = { on: true, since: Date.now() };
     save();
     render();
+    if (isGalaxy()) { galaxyPanelModal(true); return; }
     runShortcut(mainShortcut(), '켜기');
+  }
+
+  // 갤럭시: 웹앱이 직접 못 켜서 빠른 설정에서 켜고 끄도록 안내해요.
+  function galaxyPanelModal(on) {
+    const verb = on ? '켜' : '꺼';
+    modal(`
+      <h3>빠른 설정에서 ${verb} 주세요</h3>
+      <ol class="modal-text">
+        <li>화면 맨 위에서 아래로 <b>두 번</b> 쓸어내려요</li>
+        <li><b>모드</b> → <b>미니멀</b> ${on ? '켜기' : '끄기'} (흑백·방해 금지)</li>
+        <li><b>집중 모드</b> ${on ? '켜기' : '끄기'} (SNS 막기)</li>
+      </ol>
+      <button class="btn primary" data-action="closeModal">확인</button>`);
   }
 
   function endMode(reason) {
@@ -1145,6 +1238,7 @@
     bump('unlocked');
     save();
     go('home');
+    if (isGalaxy()) { galaxyPanelModal(false); return; }
     runShortcut(mainShortcut(), '끄기');
   }
 
@@ -1171,9 +1265,18 @@
       if (state.setupAck || state.guideDone.sOn) { startMode(); return; }
       modal(`
         <h3>켜기 전에 확인</h3>
-        <p class="modal-text">이 버튼은 단축어 앱의 <b>‘${esc(mainShortcut())}’</b> 단축어를 실행해요. 설정 가이드를 아직 안 했다면 눌러도 아무 변화가 없어요.</p>
+        <p class="modal-text">${isGalaxy() ? '갤럭시 설정 가이드(미니멀 모드·집중 모드 만들기)를 먼저 해야 켤 수 있어요.' : `이 버튼은 단축어 앱의 <b>‘${esc(mainShortcut())}’</b> 단축어를 실행해요. 설정 가이드를 아직 안 했다면 눌러도 아무 변화가 없어요.`}</p>
         <button class="btn primary" data-action="openGuide">설정 가이드 보기</button>
         <button class="btn" data-action="ackAndOn">이미 했어요, 켜기</button>`);
+    },
+    async installApp() {
+      if (installPrompt) {
+        installPrompt.prompt();
+        try { await installPrompt.userChoice; } catch (e) { /* 무시 */ }
+        installPrompt = null;
+        return;
+      }
+      toast(isStandalone() ? '이미 앱으로 열려 있어요' : '브라우저 메뉴(⋮ 또는 ≡)에서 ‘홈 화면에 추가’ 또는 ‘앱 설치’를 눌러 주세요');
     },
     ackAndOn() { state.setupAck = true; closeModal(); startMode(); },
     modeOff() { go('gate'); },
@@ -1247,8 +1350,8 @@
     },
     deviceIphone() { state.settings.device = 'iphone'; save(); render(); },
     deviceSet(el) {
-      const v = el.dataset.v === 'other' ? 'other' : 'iphone';
-      if (v === 'other' && state.mode.on) { toast('미니멀 모드를 먼저 꺼 주세요'); return; }
+      const v = ['iphone', 'galaxy', 'other'].includes(el.dataset.v) ? el.dataset.v : 'iphone';
+      if (v !== state.settings.device && state.mode.on) { toast('미니멀 모드를 먼저 꺼 주세요'); return; }
       state.settings.device = v;
       save();
       render();
@@ -1459,7 +1562,7 @@
       const steps = guideSteps();
       const idx = steps.findIndex(st => st.id === id);
       state.guideDone[id] = !state.guideDone[id];
-      if (id === 'test' && state.guideDone[id]) state.setupAck = true;
+      if ((id === 'test' || id === 'g-test') && state.guideDone[id]) state.setupAck = true;
       save();
       const det = el.closest('details');
       det.classList.toggle('done', !!state.guideDone[id]);
