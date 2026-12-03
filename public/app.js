@@ -5,7 +5,7 @@
  * 미니멀 모드 켜기/끄기는 iOS 단축어(집중 모드 + 자동화)를 실행해서 이뤄져요.
  */
 (() => {
-  const VERSION = '1.7.1';
+  const VERSION = '1.7.2';
   const KEY = 'minimal.v1';
   const DAY = 86400000;
   const MIN = 60000;
@@ -985,7 +985,7 @@
         ${gaSetupHtml()}
         <h4>쓸 때</h4>
         ${gaUseHtml()}
-        <p class="note">아직 실제 아이폰에서 확인 전이에요. 메뉴 이름이 다르면 캡처해서 알려 주세요.</p>`,
+        <p class="note">‘쓸 때’의 시작 화면과 옵션은 아직 확인 전이에요. 다르면 캡처해서 알려 주세요.</p>`,
       },
       {
         id: 'test', title: '테스트', time: '1분', body: `
@@ -1016,6 +1016,7 @@
     { id: 'cf1', group: '3. 단축어로 설정 열기', label: '색상 필터', expect: '디스플레이 및 텍스트 크기 화면', run: '설정:색상필터' },
     { id: 'cf2', group: '3. 단축어로 설정 열기', label: '색상 필터 (다른 방식)', expect: '디스플레이 및 텍스트 크기 화면', run: '설정:색상필터2' },
     { id: 'ax', group: '3. 단축어로 설정 열기', label: '손쉬운 사용', expect: '손쉬운 사용 화면', run: '설정:손쉬운사용' },
+    { id: 'ga', group: '3. 단축어로 설정 열기', label: '사용법 유도 (단축어 새 버전부터)', expect: '사용법 유도 화면', run: '설정:사용법유도' },
     { id: 'fo1', group: '3. 단축어로 설정 열기', label: '집중 모드', expect: '집중 모드 화면', run: '설정:집중모드' },
     { id: 'fo2', group: '3. 단축어로 설정 열기', label: '집중 모드 (예전 이름)', expect: '집중 모드 화면', run: '설정:집중모드2' },
     { id: 'au1', group: '4. 단축어 앱 바로 가기', label: '자동화 탭 (후보 1)', expect: '단축어 앱의 자동화 탭', url: () => 'shortcuts://automations' },
@@ -1197,15 +1198,20 @@
   // 설정 가이드(guideSteps의 'lock')와 공부 타이머 화면(guidedAccessModal)에서 같이 써요.
   // 2026-12 기준 실제 아이폰에서 메뉴 이름 확인 전이에요. 확인하면 사진(shot)을 넣고 '확인 전' 문구를 지워요.
   const gaCp = t => `<code>${t}</code><button type="button" class="copy" data-action="copyText" data-text="${t}" aria-label="${t} 복사">복사</button>`;
+  // 2026-12-04 iOS 27.0.1에서 확인: 손쉬운 사용 맨 아래 '일반'에 사용법 유도가 있고, 그 안에
+  // 사용법 유도 · 암호 설정 · 시간 제한(알림 설정) · 손쉬운 사용 단축키 · 디스플레이 자동 잠금이 있어요.
+  // '손쉬운 사용 화면 열기'(설정:손쉬운사용) 버튼은 돼요. 사용법 유도 화면으로 바로 가는 명령은 단축어에 아직 없어요(Mac에서 추가할 일).
   function gaSetupHtml() {
     return `
       <ol class="steps">
-        <li><b>설정</b> → <b>손쉬운 사용</b> → <b>사용법 유도</b><br>설정 위쪽 검색창에 ${gaCp('사용법 유도')} 넣어도 돼요.
-          <p class="tip"><button type="button" class="btn sm" data-action="runMain" data-cmd="설정:손쉬운사용">손쉬운 사용 화면 열기</button></p></li>
+        <li>아래 버튼 → <b>손쉬운 사용</b> 화면이 열리면 맨 아래 <b>일반</b>까지 내려서 <b>사용법 유도</b>
+          <p class="tip"><button type="button" class="btn sm" data-action="runMain" data-cmd="설정:손쉬운사용">손쉬운 사용 화면 열기</button></p>
+          버튼이 안 되면 설정 위쪽 검색창에 ${gaCp('사용법 유도')}
+          ${shot('ga-1', '손쉬운 사용의 사용법 유도', [[4, 54.2, 92, 6.2]])}</li>
         <li><b>사용법 유도</b> 켜기</li>
-        <li><b>암호 설정</b> → <b>사용법 유도 암호 설정</b><br>부모님이 정하면 더 단단해요. 혼자 쓰면 기억하기 쉬운 숫자로.</li>
-        <li>바로 풀리지 않게 하려면 같은 화면에서 <b>Face ID</b>는 꺼 두기</li>
-        <li><b>손쉬운 사용 단축키</b>가 켜져 있는지 확인</li>
+        <li><b>암호 설정</b> → <b>사용법 유도 암호 설정</b><br>부모님이 정하면 더 단단해요. 혼자 쓰면 기억하기 쉬운 숫자로. 그 화면에 <b>Face ID</b>가 있으면 꺼 두면 바로 안 풀려요.</li>
+        <li><b>손쉬운 사용 단축키</b>가 켜져 있는지 확인
+          ${shot('ga-2', '사용법 유도 설정 화면', [[4, 15.4, 92, 6.4], [4, 31, 92, 6.2], [4, 51.8, 92, 6.2]])}</li>
       </ol>`;
   }
   function gaUseHtml() {
@@ -1225,7 +1231,7 @@
       ${gaUseHtml()}
       <h4>아직 준비 안 했다면 (처음 한 번)</h4>
       ${gaSetupHtml()}
-      <p class="note">아직 실제 아이폰에서 확인 전이에요. 메뉴 이름이 다르면 화면을 캡처해서 알려 주세요.</p>
+      <p class="note">시작 화면과 옵션은 아직 확인 전이에요. 다르면 화면을 캡처해서 알려 주세요.</p>
       <div class="row-btns">
         <button class="btn primary sm" data-action="closeModal">알겠어요</button>
       </div>`);

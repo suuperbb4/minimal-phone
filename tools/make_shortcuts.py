@@ -48,6 +48,8 @@ SETTINGS = [
     ('설정:손쉬운사용', 'prefs:root=ACCESSIBILITY'),
     ('설정:집중모드', 'prefs:root=FOCUS'),
     ('설정:집중모드2', 'prefs:root=DO_NOT_DISTURB'),
+    # 사용법 유도 화면 후보(확인 전). 다음에 Mac에서 단축어를 다시 만들 때 연결 테스트로 확인해요.
+    ('설정:사용법유도', 'prefs:root=ACCESSIBILITY&path=GUIDED_ACCESS_TITLE'),
 ]
 
 
