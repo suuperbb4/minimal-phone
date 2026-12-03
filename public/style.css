@@ -293,3 +293,8 @@ a.btn.primary { color: var(--bg); }
 .test-group { margin: 22px 0 6px; font-size: 15px; }
 .test-row { margin: 10px 0 16px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
 .test-row .note { margin: 6px 0; }
+
+/* 사진 가이드 */
+.shot { position: relative; display: block; width: 100%; max-width: 240px; margin: 8px 0 4px; }
+.shot img { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid #333; }
+.shot .hl { position: absolute; border: 3px solid #ff3b30; border-radius: 10px; box-shadow: 0 0 0 2px rgba(0,0,0,.35); pointer-events: none; }
