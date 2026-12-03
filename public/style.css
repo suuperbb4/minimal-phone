@@ -298,3 +298,7 @@ a.btn.primary { color: var(--bg); }
 .shot { position: relative; display: block; width: 100%; max-width: 240px; margin: 8px 0 4px; }
 .shot img { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid #333; }
 .shot .hl { position: absolute; border: 3px solid #ff3b30; border-radius: 10px; box-shadow: 0 0 0 2px rgba(0,0,0,.35); pointer-events: none; }
+.howto { margin: 10px 0 14px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+.howto summary { font-weight: 600; cursor: pointer; }
+.howto ol { padding-left: 20px; }
+.howto li { margin: 8px 0; }

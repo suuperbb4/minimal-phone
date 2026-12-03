@@ -5,7 +5,7 @@
  * 미니멀 모드 켜기/끄기는 iOS 단축어(집중 모드 + 자동화)를 실행해서 이뤄져요.
  */
 (() => {
-  const VERSION = '1.5.8';
+  const VERSION = '1.5.9';
   const KEY = 'minimal.v1';
   const DAY = 86400000;
   const MIN = 60000;
@@ -750,6 +750,10 @@
     </section>`;
   }
 
+  // 사진 가이드: 빨간 네모(hl)는 눌러야 할 곳. 위치는 사진 크기 대비 %.
+  const shot = (n, alt, boxes) => `<figure class="shot"><img src="./guide/${n}.jpg" loading="lazy" alt="${alt}">${
+    boxes.map(([l, t, w, h]) => `<span class="hl" style="left:${l}%;top:${t}%;width:${w}%;height:${h}%"></span>`).join('')}</figure>`;
+
   let editing = null;
   function openAppEditor(app, isNew) {
     const a = app || { id: uid(), name: '', kind: 'shortcut', value: '' };
@@ -764,7 +768,20 @@
         <select id="ed-kind" data-change="edKind">${kinds.map(k => `<option value="${k}" ${k === a.kind ? 'selected' : ''}>${esc(KINDS[k].label)}</option>`).join('')}</select></label>
       <label class="field col"><span>값</span>
         <input id="ed-value" type="text" value="${esc(a.value)}" placeholder="${esc(KINDS[a.kind].placeholder)}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-      <p class="note" id="ed-help">${esc(KINDS[a.kind].help)}</p>`}
+      <p class="note" id="ed-help">${esc(KINDS[a.kind].help)}</p>
+      ${isIphone() ? `<details class="howto" id="ed-howto"${a.kind === 'shortcut' ? '' : ' hidden'}>
+        <summary>목록에 없는 앱: 단축어 만드는 법 (사진)</summary>
+        <ol>
+          <li>위에 앱 <b>이름</b>을 적고 아래 버튼을 눌러요. 저장되고, 이름이 복사되고, 단축어 앱의 새 단축어 화면이 열려요.
+            <p class="tip"><button type="button" class="btn primary sm" data-action="saveAndMakeShortcut">저장하고 단축어 만들러 가기</button></p></li>
+          <li>아래 목록에서 <b>앱 열기</b>
+            ${shot('auto-2', '새로운 단축어 화면의 앱 열기', [[6.2, 70.4, 87.6, 6.6]])}</li>
+          <li>파란 글씨 <b>앱</b>을 눌러 열 앱을 골라요</li>
+          <li>맨 위 <b>새로운 단축어</b>를 눌러 <b>이름 변경</b> → 글자 칸을 길게 눌러 <b>붙여넣기</b> → 완료</li>
+          <li><b>‹</b>로 나와서 이 웹앱으로 돌아와 눌러 보면 끝</li>
+        </ol>
+        <p class="note">이름은 띄어쓰기까지 똑같아야 해요. 처음 열 때 ‘허용하겠습니까?’가 나오면 <b>항상 허용</b>.</p>
+      </details>` : ''}`}
       <div class="row-btns">
         <button class="btn primary sm" data-action="saveApp">저장</button>
         <button class="btn ghost sm" data-action="closeModal">취소</button>
@@ -788,9 +805,6 @@
     const runMain = `아래 검색창에 ${cp('단축어 실행')} → <b>단축어 실행</b> 누르기 → 파란 글씨 <b>단축어</b>를 눌러 <b>${main}</b> 고르기`;
     // iOS 27.0.1에서 확인한 순서(2026-12-03): 자동화는 '새 단축어 + 자동화(언제 실행할지)'로 만들어요.
     const autoEnd = '<b>자동화</b> 켬, <b>알리기</b> 끔 (처음부터 그렇게 되어 있으면 그대로)';
-    // 사진 가이드: 빨간 네모(hl)는 눌러야 할 곳. 위치는 사진 크기 대비 %.
-    const shot = (n, alt, boxes) => `<figure class="shot"><img src="./guide/${n}.jpg" loading="lazy" alt="${alt}">${
-      boxes.map(([l, t, w, h]) => `<span class="hl" style="left:${l}%;top:${t}%;width:${w}%;height:${h}%"></span>`).join('')}</figure>`;
     const allowShot = shot('allow', '항상 허용 버튼', [[5, 82.5, 89.5, 8.8]]);
     const oldIos = '<p class="note">iOS 18 이하: 자동화 탭 → <b>+</b> → 같은 항목 고르기 → <b>즉시 실행</b>, 알리기 끄기 → <b>새로운 빈 자동화</b> → 단축어 실행 → 미니멀</p>';
     return [
@@ -1316,6 +1330,17 @@
       toast(`‘${p.name}’ 추가했어요`);
     },
     addCustom() { closeModal(); openAppEditor(null, true); },
+    // 앱 저장 → 단축어 이름 복사 → 새 단축어 화면.
+    // iOS 27.0.1 확인: shortcuts://create-automation이 '새로운 단축어' 편집 화면을 열어요(이름과 달리 자동화가 아님).
+    async saveAndMakeShortcut() {
+      const name = q('#ed-name').value.trim();
+      if (!name) { toast('먼저 이름을 적어 주세요'); return; }
+      const sc = q('#ed-value').value.trim() || name;
+      try { await navigator.clipboard.writeText(sc); } catch (e) { /* 복사가 안 돼도 계속 */ }
+      ACTIONS.saveApp();
+      if (editing) return; // 저장 실패
+      window.location.href = 'shortcuts://create-automation';
+    },
     saveApp() {
       if (!editing) return;
       const name = q('#ed-name').value.trim();
@@ -1457,6 +1482,8 @@
       const input = q('#ed-value'), help = q('#ed-help');
       if (input) input.placeholder = k.placeholder;
       if (help) help.textContent = k.help;
+      const how = q('#ed-howto');
+      if (how) how.hidden = el.value !== 'shortcut';
     },
   };
   const INPUTS = {
