@@ -5,7 +5,7 @@
  * 미니멀 모드 켜기/끄기는 iOS 단축어(집중 모드 + 자동화)를 실행해서 이뤄져요.
  */
 (() => {
-  const VERSION = '1.9.0';
+  const VERSION = '1.9.1';
   const KEY = 'minimal.v1';
   const DAY = 86400000;
   const MIN = 60000;
@@ -1745,7 +1745,7 @@
     const theme = state.settings.theme;
     document.documentElement.dataset.theme = theme;
     const tc = q('meta[name="theme-color"]');
-    if (tc) tc.setAttribute('content', theme === 'black' ? '#000000' : '#e8e6e0');
+    if (tc) tc.setAttribute('content', theme === 'black' ? '#000000' : '#f1eee6');
     const sb = q('meta[name="apple-mobile-web-app-status-bar-style"]');
     if (sb) sb.setAttribute('content', theme === 'black' ? 'black' : 'default');
   }
