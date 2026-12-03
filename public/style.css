@@ -270,3 +270,8 @@ b { font-weight: 650; }
   background: var(--fg); color: var(--bg); font-size: 15px; text-align: center;
 }
 .toast[hidden] { display: none; }
+
+/* 가이드: 복사 버튼, 바로 가기 안내 */
+.copy { font: inherit; font-size: 12px; margin-left: 6px; padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--fg); vertical-align: 1px; cursor: pointer; }
+.copy:active { background: var(--line); }
+.tip { margin: 4px 0 10px; font-size: 14px; line-height: 1.7; }

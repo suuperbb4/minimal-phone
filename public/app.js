@@ -5,7 +5,7 @@
  * 미니멀 모드 켜기/끄기는 iOS 단축어(집중 모드 + 자동화)를 실행해서 이뤄져요.
  */
 (() => {
-  const VERSION = '1.0.0';
+  const VERSION = '1.1.0';
   const KEY = 'minimal.v1';
   const DAY = 86400000;
   const MIN = 60000;
@@ -675,12 +675,16 @@
     const secs = secsLabel(s.gateSeconds);
     const here = esc(location.href.split('#')[0].split('?')[0]);
     const scApps = s.apps.filter(a => a.kind === 'shortcut');
-    const fileSetting = '<b>저장할 위치 묻기</b> 끄기 · 경로 <code>minimal.txt</code> · <b>덮어쓰기</b> 켜기';
+    // 복사 버튼이 붙은 글자, 설정 검색 안내, 단축어 앱 열기 버튼
+    const cp = t => `<code>${t}</code><button type="button" class="copy" data-action="copyText" data-text="${t}" aria-label="${t} 복사">복사</button>`;
+    const find = w => `<p class="tip"><b>바로 가기</b> 설정 앱 첫 화면을 아래로 살짝 당기면 나오는 검색창에 ${cp(w)} 붙여넣기</p>`;
+    const scBtn = '<p class="tip"><button type="button" class="btn sm" data-action="openShortcutsApp">단축어 앱 열기</button></p>';
+    const fileSetting = `<b>저장할 위치 묻기</b> 끄기 · 경로 ${cp('minimal.txt')} · <b>덮어쓰기</b> 켜기`;
     return [
       {
         id: 'install', title: '이 웹앱을 홈 화면에 추가', time: '1분', body: `
         <ol>
-          <li><b>Safari</b>에서 이 주소를 열어요.<br><code class="wrap">${here}</code></li>
+          <li><b>Safari</b>에서 이 주소를 열어요.<br><code class="wrap">${here}</code><button type="button" class="copy" data-action="copyText" data-text="${here}">복사</button></li>
           <li><b>공유 버튼</b>(네모에 위쪽 화살표, 안 보이면 <b>···</b> 안에 있어요) → <b>홈 화면에 추가</b></li>
           <li><b>웹 앱으로 열기</b>가 보이면 켜 두고, 이름 <code>미니멀</code> → <b>추가</b></li>
           <li>이제부터는 꼭 <b>홈 화면 아이콘</b>으로 열어요. Safari에서 연 것과는 기록이 따로 저장돼요.</li>
@@ -688,6 +692,7 @@
       },
       {
         id: 'gray', title: '흑백 필터 준비', time: '1분', body: `
+        ${find('색상 필터')}
         <ol>
           <li><b>설정 → 손쉬운 사용 → 디스플레이 및 텍스트 크기 → 색상 필터</b></li>
           <li><b>색상 필터</b>를 켜고 <b>흑백</b> 선택</li>
@@ -697,9 +702,10 @@
       },
       {
         id: 'focus', title: '집중 모드 ‘미니멀’ 만들기', time: '3분', body: `
+        ${find('집중 모드')}
         <ol>
           <li><b>설정 → 집중 모드</b> → 오른쪽 위 <b>+</b> → <b>사용자화</b>(직접 만들기)</li>
-          <li>이름 <code>미니멀</code> 입력, 아이콘·색 고르고 다음</li>
+          <li>이름 ${cp('미니멀')} 입력, 아이콘·색 고르고 다음</li>
           <li><b>알림 허용 → 사람</b>: 가족처럼 꼭 연락받아야 하는 사람 추가 (이 사람들 전화도 와요)</li>
           <li><b>알림 허용 → 앱</b>: <b>메시지, 카카오톡</b>처럼 꼭 필요한 앱만 추가</li>
         </ol>
@@ -710,41 +716,44 @@
         <ol>
           <li>홈 화면 빈 곳을 길게 눌러 편집 모드로 들어가요</li>
           <li><b>미니멀</b> 아이콘을 끌어서 마지막 페이지의 오른쪽 끝으로 넘기면 <b>새 페이지</b>가 생겨요. 이 페이지엔 미니멀 아이콘만 둬요</li>
-          <li><b>설정 → 집중 모드 → 미니멀 → 화면 사용자화</b>의 <b>홈 화면</b> → 방금 만든 페이지만 선택</li>
+          <li><b>설정 → 집중 모드 → 미니멀 → 화면 사용자화</b>의 <b>홈 화면</b> → 방금 만든 페이지만 선택<br><span class="note">설정 검색창에 ${cp('집중 모드')}를 넣으면 빨라요.</span></li>
           <li><b>Dock 정리</b>: 맨 아래 Dock은 모든 페이지에 보여요. 인스타·유튜브·Safari는 빼고 전화·메시지 정도만 남겨요</li>
           <li>(선택) 같은 곳에서 <b>잠금 화면</b>도 무늬 없는 단순한 걸로 연결하면 더 미니멀폰 같아요</li>
         </ol>`,
       },
       {
         id: 'sOn', title: `단축어 ① ‘${on}’`, time: '1분', body: `
+        ${scBtn}
         <ol>
           <li><b>단축어</b> 앱 → 아래 <b>단축어</b> 탭 → 오른쪽 위 <b>+</b></li>
-          <li>검색창에 <code>집중</code> → <b>집중 모드 설정</b> 추가</li>
+          <li>검색창에 ${cp('집중')} → <b>집중 모드 설정</b> 추가</li>
           <li>파란 글씨를 눌러 <b>미니멀 · 켬 · 끌 때까지</b>로 맞추기</li>
-          <li>맨 위 이름을 <code>${on}</code>(으)로 바꾸고 <b>완료</b></li>
+          <li>맨 위 이름을 ${cp(on)}(으)로 바꾸고 <b>완료</b></li>
         </ol>
         <p class="note">이름은 이 웹앱 설정의 ‘단축어 이름’과 띄어쓰기까지 똑같아야 해요.</p>`,
       },
       {
         id: 'sOff', title: `단축어 ② ‘${off}’`, time: '2분', body: `
+        ${scBtn}
         <p>새 단축어를 만들고 동작 3개를 이 순서로 넣어요.</p>
         <ol>
-          <li><b>텍스트</b> → 내용 <code>해제</code></li>
+          <li><b>텍스트</b> → 내용 ${cp('해제')}</li>
           <li><b>파일 저장</b> → ${fileSetting}</li>
           <li><b>집중 모드 설정</b> → <b>미니멀 · 끔</b></li>
         </ol>
-        <p>이름: <code>${off}</code></p>
+        <p>이름: ${cp(off)}</p>
         <p class="note">‘해제’는 “관문을 통과해서 끈 것”이라는 표시예요. 자동화 ②가 이걸 확인해요.</p>`,
       },
       {
         id: 'aOn', title: '자동화 ① 켜지면 흑백으로', time: '2분', body: `
+        ${scBtn}
         <ol>
           <li>단축어 앱 → <b>자동화</b> 탭 → <b>+</b> → <b>집중 모드</b></li>
           <li><b>미니멀</b> 선택 → <b>켤 때</b>만 체크</li>
           <li><b>즉시 실행</b> 선택, <b>실행하면 알리기</b> 끄기 → 다음 → <b>새로운 빈 자동화</b></li>
           <li>동작을 순서대로:
             <ul>
-              <li><b>텍스트</b> <code>켜짐</code></li>
+              <li><b>텍스트</b> ${cp('켜짐')}</li>
               <li><b>파일 저장</b> → ${fileSetting}</li>
               <li><b>색상 필터 설정</b> → <b>켬</b></li>
               <li><b>홈 화면으로 이동</b></li>
@@ -754,11 +763,12 @@
       },
       {
         id: 'aOff', title: '자동화 ② 몰래 끄면 다시 켜기', time: '3분', body: `
+        ${scBtn}
         <ol>
           <li><b>+</b> → <b>집중 모드</b> → <b>미니멀</b> → <b>끌 때</b>만 체크 → <b>즉시 실행</b>, 알리기 끄기 → <b>새로운 빈 자동화</b></li>
-          <li><b>파일 가져오기</b>(‘폴더에서 파일 가져오기’일 수도 있어요) → <b>문서 선택기 보기</b> 끄기 · 경로 <code>minimal.txt</code> · <b>찾을 수 없으면 오류</b> 끄기</li>
-          <li><b>만약</b> 추가 → 조건 <b>다음을 포함함</b> · 값 <code>해제</code></li>
-          <li><b>만약</b>과 <b>그렇지 않으면</b> 사이에: <b>텍스트</b> <code>꺼짐</code> → <b>파일 저장</b>(위와 같은 설정) → <b>색상 필터 설정 · 끔</b></li>
+          <li><b>파일 가져오기</b>(‘폴더에서 파일 가져오기’일 수도 있어요) → <b>문서 선택기 보기</b> 끄기 · 경로 ${cp('minimal.txt')} · <b>찾을 수 없으면 오류</b> 끄기</li>
+          <li><b>만약</b> 추가 → 조건 <b>다음을 포함함</b> · 값 ${cp('해제')}</li>
+          <li><b>만약</b>과 <b>그렇지 않으면</b> 사이에: <b>텍스트</b> ${cp('꺼짐')} → <b>파일 저장</b>(위와 같은 설정) → <b>색상 필터 설정 · 끔</b></li>
           <li><b>그렇지 않으면</b>과 <b>만약 종료</b> 사이에: <b>집중 모드 설정 · 미니멀 · 켬 · 끌 때까지</b></li>
         </ol>
         <p class="note">이제 제어 센터에서 몰래 꺼도 바로 다시 켜져요. 끄는 길은 이 웹앱의 ${secs} 관문뿐이에요.</p>
@@ -767,12 +777,13 @@
       },
       {
         id: 'aBlock', title: '자동화 ③ SNS 열면 홈으로 튕기기', time: '3분', body: `
+        ${scBtn}
         <ol>
           <li><b>+</b> → <b>앱</b> → <b>선택</b>을 눌러 막을 앱을 전부 체크<br>
             <span class="note">인스타그램, 틱톡, 유튜브, X, 스레드, Safari, 크롬, 네이버, 웹툰 앱 등 깔려 있는 것 전부</span></li>
           <li><b>열릴 때</b>(열림)만 체크 → <b>즉시 실행</b>, 알리기 끄기 → <b>새로운 빈 자동화</b></li>
           <li><b>파일 가져오기</b> → 자동화 ②와 같은 설정 (<code>minimal.txt</code>)</li>
-          <li><b>만약</b> → 조건 <b>다음을 포함함</b> · 값 <code>켜짐</code></li>
+          <li><b>만약</b> → 조건 <b>다음을 포함함</b> · 값 ${cp('켜짐')}</li>
           <li><b>만약</b> 안쪽에 <b>홈 화면으로 이동</b> (그렇지 않으면 칸은 비워 둬요)</li>
         </ol>
         <p class="note">미니멀 모드일 때만 열자마자 홈으로 튕기고, 평소에는 아무 일도 없어요.</p>
@@ -780,13 +791,14 @@
       },
       {
         id: 'apps', title: '앱 열기 단축어 만들기', time: '앱당 30초', body: `
+        ${scBtn}
         <p>홈 목록에서 ‘단축어’로 여는 앱은, 이름이 똑같은 단축어가 하나씩 필요해요.</p>
         <ol>
           <li>단축어 앱 → <b>+</b> → <b>앱 열기</b> → 열 앱 고르기</li>
           <li>이름을 아래와 똑같이 저장</li>
         </ol>
         ${scApps.length
-          ? `<ul>${scApps.map(a => `<li><code>${esc(a.value.trim() || a.name)}</code> → ${esc(a.name)} 앱 열기</li>`).join('')}</ul>`
+          ? `<ul>${scApps.map(a => `<li>${cp(esc(a.value.trim() || a.name))} → ${esc(a.name)} 앱 열기</li>`).join('')}</ul>`
           : '<p class="note">지금 목록에는 단축어가 필요한 앱이 없어요.</p>'}
         <p class="note">전화는 ‘전화’ 앱을, 음악은 평소 쓰는 음악 앱(멜론, 유튜브 뮤직 등)을 고르면 돼요.</p>`,
       },
@@ -1063,6 +1075,12 @@
           <button class="btn ghost sm" data-action="closeModal">닫기</button>
         </div>`);
     },
+    async copyText(el) {
+      const t = el.dataset.text || '';
+      try { await navigator.clipboard.writeText(t); toast(`‘${t}’ 복사했어요`); }
+      catch (e) { toast('복사가 안 됐어요. 글자를 길게 눌러 복사해 주세요'); }
+    },
+    openShortcutsApp() { window.location.href = 'shortcuts://'; },
     async copyBackup() {
       const t = q('#bk');
       try { await navigator.clipboard.writeText(t.value); toast('복사했어요'); } catch (e) { t.focus(); t.select(); toast('글자를 길게 눌러 복사해 주세요'); }
