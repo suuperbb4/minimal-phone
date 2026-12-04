@@ -28,13 +28,21 @@
 - 필요한 키: Cloudflare API 토큰 1개(권한은 Account → Cloudflare Pages → Edit 하나). Claude 클라우드 환경에서는 `api.cloudflare.com`의 네트워크 시크릿으로 저장하고, 스크립트는 `CLOUDFLARE_API_TOKEN=proxy-injected`로 돌려요. 키 값을 채팅에 붙여넣게 하지 마세요.
 - 예전 주소 https://suuperbb4.github.io/minimal-phone/ (`gh-pages` 브랜치)는 "주소가 바뀌었어요" 안내 화면과, 예전 서비스 워커를 정리하는 `sw.js`만 남겨 뒀어요.
 
-## 인수인계 (2026-12-04, Mac 세션에서 정리)
+## 인수인계 (2026-12-04 최신, 클라우드 세션에서 정리)
+
+**새 Claude가 처음 할 일**
+1. 작업 브랜치는 `feat/shortcut-files`예요. `main`에는 이번 작업이 없어요. `git fetch origin && git checkout feat/shortcut-files && git pull`.
+2. 이 파일을 끝까지 읽고, 사용자에게 "어디까지 했는지"를 짧게 확인한 뒤 이어서 해요.
+3. 계정(GitHub `suuperbb4`, Cloudflare)은 같은 사람의 것이에요. 다른 Claude 계정으로 이어서 해도 저장소·배포 방법은 똑같아요.
 
 **지금 상태**
-- 최신 버전 v1.6.0이 https://minimal-phone.pages.dev/ 에 배포돼 있어요. 작업 브랜치는 `feat/shortcut-files`예요(main에는 아직 안 합쳤어요).
-- 아이폰(iOS 27.0.1, iPhone 15)에서 확인 끝: 단축어 추가(iCloud 버튼), 켜기·끄기(흑백+독서), 앱 열기, 설정 바로 가기(색상필터·집중모드2), 자동화 화면 바로 가기(`shortcuts://automations`), 자동화 ①(SNS 튕기기).
-- 설정 가이드 1~7단계에 사진(빨간 네모)이 다 들어갔어요. 설정 화면 맨 위에 '설정 가이드 다시 보기'가 있어요.
+- 최신 버전 v1.11.1이 https://minimal-phone.pages.dev/ 에 배포돼 있어요(`curl -s https://minimal-phone.pages.dev/sw.js | grep CACHE` → `minimal-v1.11.1`). 브랜치 `feat/shortcut-files`의 맨 위 커밋과 같아요.
+- 아이폰(iOS 27.0.1, iPhone 15)에서 확인 끝: 단축어 추가(iCloud 버튼), 켜기·끄기(흑백+독서), 앱 열기, 설정 바로 가기(색상필터·집중모드2·손쉬운사용), 자동화 화면 바로 가기(`shortcuts://automations`), 자동화 ①(SNS 튕기기), 사용법 유도(설정·시작·종료 화면), 다운타임 중 웹앱 열림.
+- 설정 가이드는 8단계(7단계가 사용법 유도). 사진은 `public/guide/`.
+- v1.7~1.11에서 한 일(자세한 건 아래 '이미 만든 기능'): 사용법 유도 안내, 홈 스크롤 막기 + 앱 좌우 페이지, 공부 시간 시:분:초, 음악 앱 고르기, 종이색 배경 디자인, 공부 달력(기록 무기한 보관), 백업 파일 저장/불러오기.
 - 갤럭시 가이드는 웹 검색으로 만든 초안이에요(실기기 확인 전, 사용자에게 갤럭시 없음).
+- 사용자가 결정해야 할 것(아래 '상세 기록'): ① 가이드를 기본/강하게(다운타임)/가장 강하게(사용법 유도) 3단계로 정리할지(Claude가 물어본 상태) ② 로그인 방식(이메일+6자리 코드 추천) ③ 여러 서비스 통합 결제 허브 ④ 네이티브 앱으로 갈지.
+- 시험: 클라우드 세션에서는 Playwright로 아이폰 화면 크기 시험을 했어요(스크립트는 저장소에 없음). Mac에서 시험하려면 `npx playwright` 설치가 필요해요. 실제 아이폰 확인이 가장 중요해요.
 
 **Mac에서만 되는 일** (다른 컴퓨터에서는 못 해요)
 - 단축어 다시 만들기·서명(`python3 tools/make_shortcuts.py`, `shortcuts sign`)과 iCloud 공유 링크 새로 받기. 단축어를 고칠 일은 모아 뒀다가 Mac에서 한 번에 해요.
