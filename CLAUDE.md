@@ -44,6 +44,12 @@
 - 사용자가 결정해야 할 것(아래 '상세 기록'): ① 가이드를 기본/강하게(다운타임)/가장 강하게(사용법 유도) 3단계로 정리할지(Claude가 물어본 상태) ② 로그인 방식(이메일+6자리 코드 추천) ③ 여러 서비스 통합 결제 허브 ④ 네이티브 앱으로 갈지.
 - 시험: 클라우드 세션에서는 Playwright로 아이폰 화면 크기 시험을 했어요(스크립트는 저장소에 없음). Mac에서 시험하려면 `npx playwright` 설치가 필요해요. 실제 아이폰 확인이 가장 중요해요.
 
+**Windows PC에서 이어서 하기** (사용자의 일반 PC)
+- 준비: Git for Windows(Git Bash 포함), Python 3(설치할 때 'Add python.exe to PATH' 체크), Claude 앱(Windows) → Code. 저장소 받기: `git clone https://github.com/suuperbb4/minimal-phone.git` → `git checkout feat/shortcut-files`.
+- 배포: Git Bash에서 `bash tools/deploy_cloudflare.sh`. 스크립트가 python3/python/py 중 있는 걸 써요.
+- Cloudflare 토큰: Windows에는 Mac 키체인이 없어서 사용자 환경 변수로 한 번 저장해요. 사용자가 **직접** PowerShell에서 `[Environment]::SetEnvironmentVariable('CLOUDFLARE_API_TOKEN', (Read-Host '토큰 붙여넣기'), 'User')` 실행 → 토큰 붙여넣기 → 터미널·Claude 앱 다시 열기. 토큰은 Cloudflare 대시보드 → 내 프로필 → API 토큰에서 새로 만들 수 있어요(권한 Account → Cloudflare Pages → Edit). 키 값을 채팅에 붙여넣게 하지 마세요.
+- Windows에서 못 하는 일: 단축어 만들기·서명(Mac 전용). 웹앱 수정·배포·가이드 고치기는 다 돼요.
+
 **Mac에서만 되는 일** (다른 컴퓨터에서는 못 해요)
 - 단축어 다시 만들기·서명(`python3 tools/make_shortcuts.py`, `shortcuts sign`)과 iCloud 공유 링크 새로 받기. 단축어를 고칠 일은 모아 뒀다가 Mac에서 한 번에 해요.
 - Mac 키체인에 배포 토큰이 있어요(`security ... -s minimal-phone-cloudflare -a deploy`). 다른 곳에서 배포하려면: Claude 클라우드 환경이면 `api.cloudflare.com` 네트워크 시크릿, 다른 컴퓨터면 환경 변수 `CLOUDFLARE_API_TOKEN`에 토큰을 넣고 `bash tools/deploy_cloudflare.sh`. 토큰은 Cloudflare 대시보드 → API 토큰에서 새로 만들 수 있어요(권한 Account → Cloudflare Pages → Edit). 키 값을 채팅에 붙여넣게 하지 마세요.
